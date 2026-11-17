@@ -171,7 +171,7 @@ public final class CaveMotes {
         GL20.glUniform3f(program.uniform(1), -left.x(), -left.y(), -left.z());
         GL20.glUniform3f(program.uniform(2), up.x(), up.y(), up.z());
         GL20.glUniform3f(program.uniform(3), ox, oy, oz);
-        GL20.glUniform4f(program.uniform(4), now(), RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), 0F);
+        GL20.glUniform4f(program.uniform(4), now(), RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(), FxConfig.pixelArt ? 1F : 0F);
         float[] fog = RenderSystem.getShaderFogColor();
         GL20.glUniform4f(program.uniform(5), fog[0], fog[1], fog[2], 1F);
         GL20.glUniform4fv(program.uniform(6), SPRITES);

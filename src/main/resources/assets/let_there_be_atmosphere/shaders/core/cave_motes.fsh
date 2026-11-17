@@ -11,6 +11,13 @@ in vec3 spot;
 
 out vec4 fragColor;
 
+vec2 soft;
+
+float shape(float x) {
+    if (Clock.w < 0.5) return x;
+    return x > 0.6 ? 1.0 : x > 0.3 ? 0.55 : x > 0.1 ? 0.25 : 0.0;
+}
+
 float flake(vec2 c, float seed) {
     if (abs(c.x) > 2.0 || abs(c.y) > 2.0) return 0.0;
     float d = abs(c.x) + abs(c.y);
@@ -68,8 +75,8 @@ vec4 endMote(int look) {
         return vec4(mix(tone, vec3(1.0), across * across * 0.25), vertexColor.a * across * across * grow * (0.7 + 0.3 * texCoord.x));
     }
     if (look == 30) {
-        float glow = 1.0 - smoothstep(0.0, 1.0, length(spot.xy));
-        return vec4(mix(vertexColor.rgb, vec3(1.0), glow * glow * 0.6), vertexColor.a * glow * glow);
+        float glow = 1.0 - smoothstep(0.0, 1.0, length(soft));
+        return vec4(mix(vertexColor.rgb, vec3(1.0), shape(glow * glow) * 0.6), vertexColor.a * shape(glow * glow));
     }
     if (look == 29) {
         float across = 1.0 - spot.x * spot.x;
@@ -116,6 +123,7 @@ vec4 drip(int look) {
 }
 
 void main() {
+    soft = Clock.w > 0.5 ? (floor((spot.xy * 0.5 + 0.5) * 7.0) + 0.5) / 3.5 - 1.0 : spot.xy;
     vec4 color;
     if (spot.z > 39.5) {
         color = drip(int(spot.z + 0.5));
@@ -126,13 +134,13 @@ void main() {
     } else if (spot.z > 27.5 && spot.z < 36.5) {
         color = endMote(int(spot.z + 0.5));
     } else if (spot.z > 1.5) {
-        float d = length(spot.xy);
-        color = vec4(vertexColor.rgb, vertexColor.a * (1.0 - smoothstep(0.15, 1.0, d)));
+        float d = length(soft);
+        color = vec4(vertexColor.rgb, vertexColor.a * shape(1.0 - smoothstep(0.15, 1.0, d)));
     } else if (spot.z > 0.5) {
-        float d = length(spot.xy);
+        float d = length(soft);
         float halo = 1.0 - smoothstep(0.0, 1.0, d);
-        float core = 1.0 - smoothstep(0.0, 0.28, d);
-        color = vec4(mix(vertexColor.rgb, vec3(0.95, 1.0, 0.55), core * 0.45), vertexColor.a * max(halo * halo * 0.7, core));
+        float core = 1.0 - smoothstep(0.0, Clock.w > 0.5 ? 0.4 : 0.28, d);
+        color = vec4(mix(vertexColor.rgb, vec3(0.95, 1.0, 0.55), shape(core) * 0.45), vertexColor.a * shape(max(halo * halo * 0.7, core)));
     } else {
         color = texture(Sampler0, texCoord) * vertexColor;
     }

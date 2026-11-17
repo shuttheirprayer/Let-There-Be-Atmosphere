@@ -258,4 +258,13 @@ public final class Comets {
         out[1] = vy * c + cy * s + ay * dot * (1F - c);
         out[2] = vz * c + cz * s + az * dot * (1F - c);
     }
+
+    public static boolean showerNight(long dayTime, double chance) {
+        if (chance <= 0.0) return false;
+        long night = Math.floorDiv(dayTime + 12000L, 24000L);
+        long h = night * 0x9E3779B97F4A7C15L + 0x632BE59BD9B4E019L;
+        h = (h ^ (h >>> 31)) * 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return (h >>> 40) / (double) (1L << 24) < chance;
+    }
 }

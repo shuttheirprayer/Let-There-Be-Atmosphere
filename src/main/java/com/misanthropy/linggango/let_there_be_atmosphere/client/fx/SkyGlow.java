@@ -32,6 +32,8 @@ public final class SkyGlow {
 
     private static final ResourceLocation BURST =
             new ResourceLocation(Let_there_be_atmosphere.MODID, "textures/environment/sun_burst.png");
+    private static final ResourceLocation BURST_PIXEL =
+            new ResourceLocation(Let_there_be_atmosphere.MODID, "textures/environment/sun_burst_pixel.png");
     private static final ResourceLocation TEXTURE =
             new ResourceLocation(Let_there_be_atmosphere.MODID, "textures/environment/sky_glow.png");
 
@@ -149,7 +151,7 @@ public final class SkyGlow {
             int frame = (int) ((ticks % 24000.0) / 3.0) % BURST_FRAMES;
             add(size, size, 1F, 0F, frame / (float) BURST_FRAMES, 1F, Mth.lerp(warm, 0.97F, 0.86F),
                     Mth.lerp(warm, 0.9F, 0.66F), burst, 2F / BURST_FRAMES);
-            flush(BURST, burst);
+            flush(FxConfig.pixelArt ? BURST_PIXEL : BURST, burst);
         }
     }
 

@@ -35,6 +35,8 @@ public final class FxConfig {
     public static double  cometAngle       = 62.0;
     public static double  cometShowerChance = 0.0006;
     public static double  cometShowerSize   = 7;
+    public static boolean showerNights      = true;
+    public static double  showerNightChance = 0.12;
 
     public static boolean auroraEnabled    = true;
     public static double  auroraBrightness = 1.0;
@@ -88,6 +90,9 @@ public final class FxConfig {
     public static double  ambientOcclusionStrength = 0.45;
     public static boolean sunShadows               = true;
     public static double  sunShadowStrength        = 0.5;
+    public static double  sunShadowSoftness        = 0.5;
+    public static int     shadowTintHex            = 0x5A6CB8;
+    public static double  shadowTint               = 0.35;
 
     public static boolean sunLightTint     = true;
     public static double  sunLightStrength = 0.55;
@@ -252,6 +257,14 @@ public final class FxConfig {
     public static boolean sandstorm            = false;
     public static double  sandstormStrength    = 1.0;
 
+    public static boolean pixelArt = true;
+    public static boolean toonOutlines = false;
+    public static double  toonOutlineStrength = 0.6;
+    public static double  toonOutlineWidth = 1.0;
+    public static int     toonOutlineHex = 0x000000;
+    public static boolean toonOutlineBlocks = true;
+    public static double  toonOutlineDistance = 64.0;
+
     public static boolean biomeOverlay = false;
     public static boolean debugOverlay = false;
 
@@ -282,6 +295,8 @@ public final class FxConfig {
         cometAngle          = num(p, "cometAngle",       62.0,   0.0, 90.0);
         cometShowerChance   = num(p, "cometShowerChance", 0.0006, 0.0, 0.05);
         cometShowerSize     = num(p, "cometShowerSize",   7,      3.0, 16.0);
+        showerNights        = bool(p, "showerNights",     true);
+        showerNightChance   = num(p, "showerNightChance", 0.12,  0.0, 1.0);
         auroraEnabled       = bool(p, "aurora",           true);
         auroraBrightness    = num(p, "auroraBrightness",  1.0,   0.0, 2.0);
         auroraFrequency     = num(p, "auroraFrequency",   1.0,   0.25, 4.0);
@@ -326,6 +341,9 @@ public final class FxConfig {
         ambientOcclusionStrength = num(p, "ambientOcclusionStrength", 0.45, 0.0, 1.5);
         sunShadows          = bool(p, "sunShadows",       true);
         sunShadowStrength   = num(p, "sunShadowStrength", 0.5,   0.0, 1.5);
+        sunShadowSoftness   = num(p, "sunShadowSoftness", 0.5,   0.0, 1.0);
+        shadowTintHex       = hex(p, "shadowTintHex",     0x5A6CB8);
+        shadowTint          = num(p, "shadowTint",        0.35,  0.0, 1.0);
         sunLightTint        = bool(p, "sunLightTint",     true);
         sunLightStrength    = num(p, "sunLightStrength",  0.55,  0.0, 1.0);
         sunLightHex         = hex(p, "sunLightHex",       0xFFB775);
@@ -477,11 +495,31 @@ public final class FxConfig {
         screenFrost         = bool(p, "screenFrost",      true);
         sandstorm           = bool(p, "sandstorm",        false);
         sandstormStrength   = num(p, "sandstormStrength", 1.0,   0.0, 2.0);
+        pixelArt            = bool(p, "pixelArt",         true);
+        toonOutlines        = bool(p, "toonOutlines",     false);
+        toonOutlineStrength = num(p, "toonOutlineStrength", 0.6, 0.0, 1.0);
+        toonOutlineWidth = num(p, "toonOutlineWidth", 1.0, 0.5, 3.0);
+        toonOutlineHex = hex(p, "toonOutlineHex", 0x000000);
+        toonOutlineBlocks   = bool(p, "toonOutlineBlocks", true);
+        toonOutlineDistance = num(p, "toonOutlineDistance", 64.0, 16.0, 160.0);
         biomeOverlay        = bool(p, "biomeOverlay",     false);
         debugOverlay        = bool(p, "debugOverlay",     false);
     }
 
     public static void write(ConfigText out) {
+        out.section("Art style");
+        out.note("Pixel draws effects like light under water, puffs and stars as chunky pixel art",
+                 "that matches Minecraft's blocks. False keeps the smooth look.");
+        out.put(P + "pixelArt", pixelArt);
+        out.note("Toon outlines: a dark line around mobs, players and the shapes of the world.",
+                 "Blocks also lines the corners where block faces meet. Distance is where they fade out.");
+        out.put(P + "toonOutlines", toonOutlines);
+        out.put(P + "toonOutlineStrength", toonOutlineStrength);
+        out.put(P + "toonOutlineWidth", toonOutlineWidth);
+        out.putHex(P + "toonOutlineHex", toonOutlineHex);
+        out.put(P + "toonOutlineBlocks", toonOutlineBlocks);
+        out.put(P + "toonOutlineDistance", toonOutlineDistance);
+
         out.section("Sunset");
         out.note("Warms the fog while you face the rising or setting sun.");
         out.put(P + "sunsetFog", sunsetFogStrength);
@@ -537,6 +575,10 @@ public final class FxConfig {
                  "and how many fall from one radiant when it does.");
         out.put(P + "cometShowerChance", cometShowerChance);
         out.put(P + "cometShowerSize", cometShowerSize);
+        out.note("Shower nights: some nights become a meteor shower with many more shooting stars.",
+                 "The same nights for everyone in the world. Chance is the share of nights, 0 to 1.");
+        out.put(P + "showerNights", showerNights);
+        out.put(P + "showerNightChance", showerNightChance);
 
         out.section("Aurora");
         out.note("Curtains of light over cold biomes on clear nights. The colder the",
@@ -632,6 +674,10 @@ public final class FxConfig {
         out.note("Things block the sun near you and cast soft shadows on the ground and walls.");
         out.put(P + "sunShadows", sunShadows);
         out.put(P + "sunShadowStrength", sunShadowStrength);
+        out.put(P + "sunShadowSoftness", sunShadowSoftness);
+        out.note("The colour shadows lean toward, like the cool blue shade on a sunny day. Strength 0 keeps them plain grey.");
+        out.putHex(P + "shadowTintHex", shadowTintHex);
+        out.put(P + "shadowTint", shadowTint);
 
         out.section("Cloud colour");
         out.note("How far the clouds dim after dark, and how much of the fog colour",

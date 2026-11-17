@@ -3,6 +3,7 @@ package com.misanthropy.linggango.let_there_be_atmosphere.mixin.atmosphere;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.BiomeBlend;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.Lightning;
+import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.SkyGate;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.VividSky;
 import com.misanthropy.linggango.let_there_be_atmosphere.config.AtmosphereConfigManager;
 import com.misanthropy.linggango.let_there_be_atmosphere.tweaks.dynamic_fog.DynamicFogHandler;
@@ -34,7 +35,7 @@ public abstract class SkyColorMixin {
             }
         }
 
-        if (VividSky.on()) result = VividSky.sky(level, partialTick, result);
+        if (VividSky.on() && SkyGate.overworldLike(level)) result = VividSky.sky(level, partialTick, result);
 
         float extra = (float) DynamicFogHandler.weatherSkyDarken;
         if (extra > 0F) {

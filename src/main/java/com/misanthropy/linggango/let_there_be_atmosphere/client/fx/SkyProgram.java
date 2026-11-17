@@ -31,12 +31,12 @@ public final class SkyProgram {
     static final SkyProgram AURORA = new SkyProgram("sky_aurora", new String[]{"Noise"},
             "Transform", "Shape", "Layout", "TopColor", "MidColor", "LowColor", "Band", "Phase", "Glow");
     static final SkyProgram COMETS = new SkyProgram("sky_comets", new String[]{"TailSampler", "HeadSampler"},
-            "Transform", "Visible", "Path", "Axis", "Look", "HeadColor", "TrailColor");
+            "Transform", "Visible", "Path", "Axis", "Look", "HeadColor", "TrailColor", "Pixel");
     static final SkyProgram HAZE = new SkyProgram("sky_haze", new String[0], "Transform", "Ring", "Fade", "Tint");
     static final SkyProgram GLOW = new SkyProgram("sky_glow", new String[]{"Sampler0"}, "Transform", "Center", "Size", "Tint", "Mode", "AxisU", "AxisV");
     static final SkyProgram RAINBOW = new SkyProgram("sky_rainbow", new String[0], "Transform", "Sun");
     static final SkyProgram SUN_MASK = new SkyProgram("sun_mask", new String[]{"DepthSampler", "CloudSampler", "NoiseSampler", "HeightSampler", "CoverSampler"},
-            "InverseTransform", "Cloud", "Sun", "Ray", "Mist", "MistDrift", "Ground", "GroundOrigin", "Puddle", "HeightCenter", "CloudGrid", "Cover", "Wet", "Occlusion", "ViewProjection", "SunShadow");
+            "InverseTransform", "Cloud", "Sun", "Ray", "Mist", "MistDrift", "Ground", "GroundOrigin", "Puddle", "HeightCenter", "CloudGrid", "Cover", "Wet", "Occlusion", "ViewProjection", "SunShadow", "Style");
     static final SkyProgram SUN_REPROJECT = new SkyProgram("sun_reproject", new String[]{"DepthSampler", "MaskSampler"},
             "InverseTransform", "Reproject", "Delta");
     static final SkyProgram CAVE_MOTES = new SkyProgram("cave_motes", new String[]{"Sampler0", "Sampler1", "DataSampler"},
@@ -76,17 +76,18 @@ public final class SkyProgram {
     static final SkyProgram WATER_SHEEN = new SkyProgram("water_sheen", new String[]{"DepthSampler"},
             "InverseTransform", "Surface", "Horizon", "Zenith");
     static final SkyProgram WATER_REFLECT = new SkyProgram("water_reflect", new String[]{"SceneSampler", "DepthSampler", "SolidSampler", "NoiseSampler", "NearSampler", "MaskSampler", "TileSampler"},
-            "InverseTransform", "ViewProjection", "Surface", "Waves", "Horizon", "Zenith", "Tiles");
+            "InverseTransform", "ViewProjection", "Surface", "Waves", "Horizon", "Zenith", "Tiles", "Pixel");
     static final SkyProgram WATER_REFLECT_MIX = new SkyProgram("water_reflect_mix", new String[]{"ReflectSampler", "SceneSampler", "BaseSampler", "DepthSampler", "SolidSampler", "MaskSampler", "TileSampler"},
             "InverseTransform", "Spread", "ReflectReproject", "Reused", "Tiles");
     static final SkyProgram WATER_COPY = new SkyProgram("water_copy", new String[]{"SceneSampler", "MaskSampler", "TileSampler"}, "Tiles");
     static final SkyProgram WATER_TILES = new SkyProgram("water_tiles", new String[]{"MaskSampler"});
     static final SkyProgram WATER_REFLECT_NEAR = new SkyProgram("water_reflect_near", new String[]{"SolidSampler", "DepthSampler"});
     static final SkyProgram WATER_REFLECT_DEPTH = new SkyProgram("water_reflect_depth", new String[]{"SolidSampler", "DepthSampler"}, "Rows");
-    static final SkyProgram CAUSTICS = new SkyProgram("water_caustics", new String[]{"DepthSampler", "NoiseSampler"},
-            "InverseTransform", "Surface", "Light");
+    static final SkyProgram CAUSTICS_TILE = new SkyProgram("caustics_tile", new String[0], "Clock");
+    static final SkyProgram CAUSTICS = new SkyProgram("water_caustics", new String[]{"DepthSampler", "NoiseSampler", "TileSampler"},
+            "InverseTransform", "Surface", "Light", "Pixel");
     static final SkyProgram WATER_RAYS = new SkyProgram("water_rays", new String[]{"DepthSampler", "NoiseSampler"},
-            "InverseTransform", "Surface", "Light");
+            "InverseTransform", "Surface", "Light", "Pixel");
     static final SkyProgram WATER_SOFTEN = new SkyProgram("water_soften", new String[]{"MaskSampler"});
     static final SkyProgram RAYS_BLUR = new SkyProgram("rays_blur", new String[]{"MaskSampler"}, "Ray", "Fall");
     static final SkyProgram SUNBEAM_LIT = new SkyProgram("sunbeam_lit", new String[]{"OccSampler", "HeightSampler"}, "Slope");
@@ -97,6 +98,7 @@ public final class SkyProgram {
     static final SkyProgram SUNBEAM_DUST = new SkyProgram("sunbeam_dust", new String[]{"LitSampler", "HeightSampler"},
             "Transform", "Slope", "Camera", "Anchor", "Right", "Up", "Tint");
     static final SkyProgram STARS = new SkyProgram("sky_stars", new String[]{"NoiseSampler"}, "Transform", "Field", "Screen", "Band");
+    static final SkyProgram TOON_OUTLINE = new SkyProgram("toon_outline", new String[]{"TerrainSampler", "PlantSampler", "EntitySampler"}, "Params", "Fade", "Ink");
     static final SkyProgram CLOUD_BLUR = new SkyProgram("cloud_blur", new String[]{"LayerSampler"}, "Step");
     static final SkyProgram CLOUD_SOFT = new SkyProgram("cloud_soft", new String[]{"BlurSampler", "DepthSampler"},
             "InverseTransform", "Layers");

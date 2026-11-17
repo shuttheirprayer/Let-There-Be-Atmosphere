@@ -17,7 +17,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -93,7 +92,7 @@ public final class LensDrops {
             clear();
             return;
         }
-        boolean rainy = FxConfig.lensDrops && level.dimensionType().hasSkyLight() && level.effects().skyType() == DimensionSpecialEffects.SkyType.NORMAL;
+        boolean rainy = FxConfig.lensDrops && level.dimensionType().hasSkyLight() && SkyGate.overworldLike(level);
         if (!rainy && soak <= 0F && count == 0) {
             Diagnostics.skip(Diagnostics.LENS_DROPS, "no rain in this dimension");
             clear();
@@ -300,7 +299,7 @@ public final class LensDrops {
         GlStateManager._bindTexture(copy.getColorTextureId());
         GL20.glUniform4fv(dropsUniform, DROPS);
         GL20.glUniform4fv(flowUniform, FLOW);
-        GL20.glUniform4f(screenUniform, aspect, 1F / height, n, 0F);
+        GL20.glUniform4f(screenUniform, aspect, 1F / height, n, FxConfig.pixelArt ? 1F / 180F : 0F);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         GlStateManager._bindTexture(0);
         shader.clear();

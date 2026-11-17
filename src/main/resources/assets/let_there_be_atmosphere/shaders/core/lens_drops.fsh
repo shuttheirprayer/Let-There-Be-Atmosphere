@@ -40,9 +40,20 @@ vec3 bead(vec2 p, vec2 q, float e, float r) {
     return c;
 }
 
+vec3 pixelBead(vec2 p, vec2 q, float e, float r) {
+    vec3 c = scene(p - 2.0 * q * r * (0.95 + 0.55 * e * e)) * 1.06;
+    if (e > 0.74) c = c * 0.6 + vec3(0.04, 0.08, 0.16);
+    vec2 h = abs(q - vec2(-0.36, 0.38));
+    if (max(h.x, h.y) < 0.17) c = mix(c, vec3(1.0), 0.85);
+    else if (e < 0.74 && q.x > 0.2 && q.y < -0.3) c = mix(c, vec3(0.85, 0.93, 1.0), 0.4);
+    return c;
+}
+
 void main() {
-    float px = Screen.y;
+    bool pixel = Screen.w > 0.0;
+    float px = pixel ? Screen.w * 0.02 : Screen.y;
     vec2 p = vec2(texCoord.x * Screen.x, texCoord.y);
+    if (pixel) p = (floor(p / Screen.w) + 0.5) * Screen.w;
     vec3 col = texture(DiffuseSampler, texCoord).rgb;
     bool hit = false;
     int count = int(Screen.z);
@@ -50,6 +61,7 @@ void main() {
         vec4 d = Drops[i];
         vec4 f = Flow[i];
         float r = d.z;
+        if (pixel && r < Screen.w * 2.5) continue;
         vec2 o = p - vec2(d.x * Screen.x, d.y);
         float reach = r * 1.4 + px;
         if (abs(o.x) > reach + f.y * 0.5 + 0.01 || o.y < -reach || o.y > reach + f.y) continue;
@@ -75,7 +87,7 @@ void main() {
         float aa = px / r;
         float cover = (1.0 - smoothstep(1.0 - aa, 1.0 + aa, e)) * d.w;
         if (cover > 0.002) {
-            col = mix(col, bead(p, q, min(e, 1.0), r), cover);
+            col = mix(col, pixel ? pixelBead(p, q, min(e, 1.0), r) : bead(p, q, min(e, 1.0), r), cover);
             hit = true;
         }
     }

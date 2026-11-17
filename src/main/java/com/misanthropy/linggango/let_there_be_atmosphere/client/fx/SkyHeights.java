@@ -32,7 +32,7 @@ public final class SkyHeights {
     private static final int[] AGE = new int[CHUNKS * CHUNKS];
     private static final boolean[] DIRTY = new boolean[CHUNKS * CHUNKS];
     private static final boolean[] RAIN = new boolean[16];
-    private static final FloatBuffer COLUMN = BufferUtils.createFloatBuffer(16 * 16 * 2);
+    private static final FloatBuffer COLUMN = BufferUtils.createFloatBuffer(16 * 16 * 3);
 
     private static int texture;
     private static int rainMode;
@@ -110,7 +110,7 @@ public final class SkyHeights {
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 if (chunk == null) {
-                    COLUMN.put(OPEN).put(NO_RAIN);
+                    COLUMN.put(OPEN).put(NO_RAIN).put(OPEN);
                     continue;
                 }
                 int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
@@ -118,14 +118,16 @@ public final class SkyHeights {
                 BlockState surface = chunk.getBlockState(CURSOR);
                 boolean leaves = surface.is(BlockTags.LEAVES);
                 boolean wet = RAIN[(z >> 2) * 4 + (x >> 2)];
-                COLUMN.put(top + 1 + (leaves ? LEAF_FLAG : 0F) + (dry(chunk, surface, x, top, z, wet) ? DRY_FLAG : 0F));
+                float face = surface.getFluidState().isEmpty() ? 1F : surface.getFluidState().getOwnHeight();
+                COLUMN.put(top + face + (leaves ? LEAF_FLAG : 0F) + (dry(chunk, surface, x, top, z, wet) ? DRY_FLAG : 0F));
                 COLUMN.put(rain && RAIN[(z >> 2) * 4 + (x >> 2)] ? (leaves && FxConfig.stormRain ? below(chunk, x, top, z) : top + 1) : NO_RAIN);
+                COLUMN.put(leaves ? canopyBase(chunk, x, top, z) : OPEN);
             }
         }
         COLUMN.flip();
         GlStateManager._bindTexture(texture);
         unpack();
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, sx * 16, sz * 16, 16, 16, GL30.GL_RG, GL11.GL_FLOAT, COLUMN);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, sx * 16, sz * 16, 16, 16, GL11.GL_RGB, GL11.GL_FLOAT, COLUMN);
         HELD[slot] = chunk == null ? Long.MIN_VALUE : key;
         AGE[slot] = 0;
     }
@@ -158,6 +160,19 @@ public final class SkyHeights {
         return y + 1;
     }
 
+    private static float canopyBase(LevelChunk chunk, int x, int top, int z) {
+        int lowest = top;
+        int y = top - 1;
+        int stop = Math.max(top - 24, chunk.getMinBuildHeight());
+        for (; y > stop; y--) {
+            CURSOR.set(x, y, z);
+            BlockState state = chunk.getBlockState(CURSOR);
+            if (state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)) lowest = y;
+            else if (state.blocksMotion() || !state.getFluidState().isEmpty()) break;
+        }
+        return lowest == y + 1 ? OPEN : lowest;
+    }
+
     static void unpack() {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
@@ -178,10 +193,10 @@ public final class SkyHeights {
         GlStateManager._bindTexture(texture);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
         GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        FloatBuffer open = BufferUtils.createFloatBuffer(SIZE * SIZE * 2);
-        for (int i = 0; i < SIZE * SIZE; i++) open.put(OPEN).put(NO_RAIN);
+        FloatBuffer open = BufferUtils.createFloatBuffer(SIZE * SIZE * 3);
+        for (int i = 0; i < SIZE * SIZE; i++) open.put(OPEN).put(NO_RAIN).put(OPEN);
         open.flip();
         unpack();
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RG32F, SIZE, SIZE, 0, GL30.GL_RG, GL11.GL_FLOAT, open);
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGB32F, SIZE, SIZE, 0, GL11.GL_RGB, GL11.GL_FLOAT, open);
     }
 }

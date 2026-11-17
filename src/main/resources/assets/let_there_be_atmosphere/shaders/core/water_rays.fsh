@@ -5,6 +5,7 @@ uniform sampler2D NoiseSampler;
 uniform mat4 InverseTransform;
 uniform vec4 Surface;
 uniform vec4 Light;
+uniform vec4 Pixel;
 
 in vec2 texCoord;
 
@@ -33,6 +34,7 @@ void main() {
         float below = Surface.x - q.y;
         if (below <= 0.0) continue;
         vec2 hit = q.xz + slant * below;
+        if (Pixel.w > 0.5) hit = (floor((hit + Pixel.xy) * 2.0) + 0.5) * 0.5 - Pixel.xy;
         float far = length(q);
         sum += shaft(hit) * exp(-below * 0.07 - far * 0.04) * smoothstep(1.0, 6.0, far);
     }

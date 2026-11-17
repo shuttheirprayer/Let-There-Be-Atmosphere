@@ -5,16 +5,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 
 public final class SkyGate {
     private SkyGate() {}
 
+    public static boolean overworldLike(ClientLevel level) {
+        return level != null && BuiltinDimensionTypes.OVERWORLD_EFFECTS.equals(level.dimensionType().effectsLocation());
+    }
+
     public static ClientLevel sky(RenderLevelStageEvent event, int slot, boolean normalSky) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || !level.dimensionType().hasSkyLight()) {
+        if (level == null || !level.dimensionType().hasSkyLight() || !overworldLike(level)) {
             Diagnostics.skip(slot, "this dimension has no sky");
             return null;
         }

@@ -7,5 +7,7 @@
         { "name": "FrostMap" }
     ],
     "uniforms": [
+        { "name": "Screen", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "Frost", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
     ]
 }

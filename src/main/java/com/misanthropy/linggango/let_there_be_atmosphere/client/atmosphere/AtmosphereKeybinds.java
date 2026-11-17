@@ -24,7 +24,7 @@ public class AtmosphereKeybinds {
         openScreen(mc);
     }
 
-    private static void openScreen(Minecraft mc) {
+    public static void openScreen(Minecraft mc) {
         if (mc.player == null || mc.level == null) return;
 
         Holder<Biome> biomeHolder = mc.level.getBiome(mc.player.blockPosition());

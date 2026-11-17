@@ -172,6 +172,7 @@ public final class WaterReflections {
                     (float) (eye.z - Math.floor(eye.z / 16.0) * 16.0), CaveMotes.now() % 3600F, 0.035F + 0.05F * Puddles.raining());
             GL20.glUniform4f(program.uniform(4), FOG[0], FOG[1], FOG[2], open(level, eye));
             GL20.glUniform4f(program.uniform(5), (float) sky.x, (float) sky.y, (float) sky.z, spread);
+            GL20.glUniform1f(program.uniform(7), FxConfig.pixelArt ? 1F : 0F);
             reflect.setClearColor(0F, 0F, 0F, 0F);
             reflect.clear(Minecraft.ON_OSX);
             reflect.bindWrite(true);

@@ -12,6 +12,7 @@ uniform vec4 Surface;
 uniform vec4 Waves;
 uniform vec4 Horizon;
 uniform vec4 Zenith;
+uniform float Pixel;
 
 in vec2 texCoord;
 
@@ -101,6 +102,10 @@ void main() {
     if (plane - Surface.x > eye.y - 0.05) discard;
 
     vec3 p = eye + dir * ((plane - Surface.x - eye.y) / dir.y);
+    if (Pixel > 0.5) {
+        p.xz = (floor((p.xz + Waves.xy) * 16.0) + 0.5) / 16.0 - Waves.xy;
+        dir = normalize(p - eye);
+    }
     float foot = length(p) * Zenith.w / max(-dir.y, 0.02);
     vec2 world = (p.xz + Waves.xy) / 16.0;
     vec2 g = texture(NoiseSampler, world + vec2(Waves.z * 0.02, Waves.z * 0.0125)).rg

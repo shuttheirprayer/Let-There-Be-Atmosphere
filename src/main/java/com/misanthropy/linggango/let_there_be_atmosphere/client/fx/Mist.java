@@ -8,7 +8,6 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.BiomeTags;
@@ -59,7 +58,7 @@ public final class Mist {
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
         if (level == null || player == null || !(BiomeFx.on(FxConfig.groundMist, BiomeFx.GROUND_MIST) || BiomeFx.on(FxConfig.swampMist, BiomeFx.SWAMP_MIST)) || !DynamicFogHandler.active()
-                || !level.dimensionType().hasSkyLight() || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL) {
+                || !level.dimensionType().hasSkyLight() || !SkyGate.overworldLike(level)) {
             target = 0F;
             swampTarget = 0F;
             return;

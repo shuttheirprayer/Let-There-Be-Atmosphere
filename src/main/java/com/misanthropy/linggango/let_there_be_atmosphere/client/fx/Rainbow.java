@@ -9,7 +9,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
@@ -53,7 +52,7 @@ public final class Rainbow {
         LocalPlayer player = mc.player;
         if (level == null || player == null || !DynamicFogHandler.active() || !FxConfig.rainbowsEnabled
                 || !level.dimensionType().hasSkyLight()
-                || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL) {
+                || !SkyGate.overworldLike(level)) {
             armed = false;
             age = -1;
             return;

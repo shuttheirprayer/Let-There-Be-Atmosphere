@@ -60,6 +60,7 @@ public final class ColorGrade {
     private static int strengthUniform;
     private static int raysUniform;
     private static int shadowUniform;
+    private static int shadowTintUniform;
     private static int hazeUniform;
     private static int mistUniform;
     private static int puddleUniform;
@@ -190,6 +191,12 @@ public final class ColorGrade {
             GL20.glUniform3f(raysUniform, 0F, 0F, 0F);
         }
         GL20.glUniform1f(shadowUniform, shadows ? 1F : 0F);
+        if (shadows) {
+            int hex = FxConfig.shadowTintHex;
+            float r = (hex >> 16 & 255) / 255F, g = (hex >> 8 & 255) / 255F, b = (hex & 255) / 255F;
+            float luma = Math.max(0.05F, r * 0.2126F + g * 0.7152F + b * 0.0722F);
+            GL20.glUniform4f(shadowTintUniform, r / luma, g / luma, b / luma, (float) FxConfig.shadowTint);
+        }
         if (haze) {
             GL20.glUniform4f(hazeUniform, Haze.mirageAmp(), Haze.nearAmp(), Haze.coldAmp(), Haze.seconds());
         } else {
@@ -208,7 +215,8 @@ public final class ColorGrade {
         } else {
             GL20.glUniform4f(puddleUniform, 0F, 0F, 0F, 0F);
         }
-        GL20.glUniform4f(flareUniform, SunPass.FLARE[0], SunPass.FLARE[1], sun != 0 ? SunPass.FLARE[2] : 0F, 0F);
+        GL20.glUniform4f(flareUniform, SunPass.FLARE[0], SunPass.FLARE[1], sun != 0 ? SunPass.FLARE[2] : 0F,
+                FxConfig.pixelArt ? 1F / 150F : 0F);
         if (sun != 0 && SunPass.mistReady) {
             GL20.glUniform4f(mistUniform, Mist.COLOR[0], Mist.COLOR[1], Mist.COLOR[2], 1F);
         } else {
@@ -442,6 +450,7 @@ public final class ColorGrade {
         strengthUniform = GlStateManager._glGetUniformLocation(id, "BloomStrength");
         raysUniform = GlStateManager._glGetUniformLocation(id, "Rays");
         shadowUniform = GlStateManager._glGetUniformLocation(id, "Shadows");
+        shadowTintUniform = GlStateManager._glGetUniformLocation(id, "ShadowTint");
         hazeUniform = GlStateManager._glGetUniformLocation(id, "Haze");
         mistUniform = GlStateManager._glGetUniformLocation(id, "MistColor");
         puddleUniform = GlStateManager._glGetUniformLocation(id, "PuddleColor");

@@ -86,7 +86,7 @@ public final class StoryClouds {
         return DynamicFogHandler.active()
                 && StoryCloudConfig.enabled
                 && shader != null
-                && level != null
+                && SkyGate.overworldLike(level)
                 && !Float.isNaN(level.effects().getCloudHeight())
                 && CameraFluid.of(Minecraft.getInstance().gameRenderer.getMainCamera()) == FogType.NONE;
     }

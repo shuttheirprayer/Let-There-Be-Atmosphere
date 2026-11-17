@@ -13,7 +13,6 @@ import net.minecraft.Util;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -126,7 +125,7 @@ public final class SunPass {
         float sunX = -Mth.sin(angle);
         float sunY = Mth.cos(angle);
         float clear = 1F - level.getRainLevel(partialTick);
-        boolean sky = level.dimensionType().hasSkyLight() && level.effects().skyType() == DimensionSpecialEffects.SkyType.NORMAL;
+        boolean sky = level.dimensionType().hasSkyLight() && SkyGate.overworldLike(level);
         if (!sky) {
             Diagnostics.skip(Diagnostics.SHADOWS, "this dimension has no normal sky");
             Diagnostics.skip(Diagnostics.RAYS, "this dimension has no normal sky");
@@ -196,7 +195,7 @@ public final class SunPass {
             }
             GL20.glUniform4f(maskProgram.uniform(2), sunX, Math.max(sunY, 0.2F), ViewCapture.fogStart, ViewCapture.fogEnd);
             GL20.glUniform4f(maskProgram.uniform(3), u, v, ray > 0F ? aspect : 0F, (float) FxConfig.cloudShadowSoftness * 0.5F);
-            if (mist || puddle || sunShade > 0F) SkyProgram.texture(2, Haze.noiseTexture());
+            if (mist || puddle) SkyProgram.texture(2, Haze.noiseTexture());
             if (heights) SkyProgram.texture(3, SkyHeights.texture());
             double blockX = Math.floor(camera.x);
             double blockZ = Math.floor(camera.z);
@@ -225,6 +224,7 @@ public final class SunPass {
             ViewCapture.VIEW_PROJECTION.get(MATRIX);
             GL20.glUniformMatrix4fv(maskProgram.uniform(14), false, MATRIX);
             GL20.glUniform4f(maskProgram.uniform(15), sunX, sunY, sunShade, 40F);
+            GL20.glUniform4f(maskProgram.uniform(16), FxConfig.pixelArt ? 1F : 0F, (float) FxConfig.sunShadowSoftness, 0F, 0F);
             mask.bindWrite(true);
             CaptureHook.probeBegin("sun mask");
             maskProgram.draw(3);
@@ -326,7 +326,7 @@ public final class SunPass {
     }
 
     private static void underwater(RenderLevelStageEvent event, ClientLevel level) {
-        boolean wantRays = FxConfig.waterRays && FxConfig.waterRaysStrength > 0.0;
+        boolean wantRays = FxConfig.waterRays && FxConfig.waterRaysStrength > 0.0 && !FxConfig.pixelArt;
         boolean wantCaustics = FxConfig.caustics && FxConfig.causticsStrength > 0.0;
         if (!(wantRays || wantCaustics) || !DynamicFogHandler.active()
                 || !level.dimensionType().hasSkyLight() || ColorGrade.shaderPackActive()) {
@@ -387,8 +387,12 @@ public final class SunPass {
         double u = camera.x * scale;
         double v = camera.z * scale;
         GL20.glUniform4f(program.uniform(2), (float) (u - Math.floor(u)), (float) (v - Math.floor(v)), (float) scale, CaveMotes.now());
+        GL20.glUniform4f(program.uniform(3), (float) (camera.x - Math.floor(camera.x)), (float) (camera.z - Math.floor(camera.z)), 0F,
+                FxConfig.pixelArt ? 1F : 0F);
         streak.bindWrite(true);
+        CaptureHook.probeBegin("water rays");
         program.draw(3);
+        CaptureHook.probeEnd("water rays");
         program.end();
         soften.begin();
         SkyProgram.texture(0, streak.getColorTextureId());
@@ -459,7 +463,7 @@ public final class SunPass {
     }
 
     private static float flareStrength(float facing) {
-        if (!FxConfig.lensFlare || FxConfig.lensFlareStrength <= 0.0) {
+        if (!FxConfig.lensFlare || FxConfig.lensFlareStrength <= 0.0 || FxConfig.pixelArt) {
             Diagnostics.skip(Diagnostics.FLARE, "disabled");
             return 0F;
         }

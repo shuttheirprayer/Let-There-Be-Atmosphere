@@ -10,7 +10,6 @@ import net.minecraft.client.GraphicsStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -76,7 +75,7 @@ public final class AuroraRenderer {
             return;
         }
         if (!level.dimensionType().hasSkyLight()
-                || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL) {
+                || !SkyGate.overworldLike(level)) {
             Aurora.sleep("this dimension has no normal sky");
             return;
         }

@@ -8,7 +8,6 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
@@ -39,6 +38,7 @@ public final class CometRenderer {
     private static final int U_LOOK = 4;
     private static final int U_HEAD = 5;
     private static final int U_TRAIL = 6;
+    private static final int U_PIXEL = 7;
     private static final float[] SCRATCH = new float[3];
     private static final float[] PATH = new float[Comets.CAPACITY * 4];
     private static final float[] AXIS = new float[Comets.CAPACITY * 4];
@@ -64,14 +64,16 @@ public final class CometRenderer {
 
         float night = nightAmount(level.getDayTime() % DayCurves.PERIOD);
         boolean canSpawn = level.dimensionType().hasSkyLight()
-                && level.effects().skyType() == DimensionSpecialEffects.SkyType.NORMAL
+                && SkyGate.overworldLike(level)
                 && night > SPAWN_NIGHT
                 && level.getRainLevel(1F) < 0.4F
                 && DynamicFogHandler.skyVisibility() > 0.4F;
 
-        Comets.tick(canSpawn, FxConfig.cometRate, FxConfig.cometMax, FxConfig.cometSpeed,
+        boolean shower = FxConfig.showerNights && Comets.showerNight(level.getDayTime(), FxConfig.showerNightChance);
+        Comets.tick(canSpawn, shower ? Math.min(0.25, FxConfig.cometRate * 6.0 + 0.02) : FxConfig.cometRate,
+                shower ? Math.max(FxConfig.cometMax, 10.0) : FxConfig.cometMax, FxConfig.cometSpeed,
                 FxConfig.cometTail, FxConfig.cometAngle, FxConfig.cometPalette,
-                FxConfig.cometShowerChance, FxConfig.cometShowerSize);
+                shower ? Math.max(FxConfig.cometShowerChance * 12.0, 0.004) : FxConfig.cometShowerChance, FxConfig.cometShowerSize);
     }
 
     public static void onRenderSkyStage(RenderLevelStageEvent event) {
@@ -159,6 +161,7 @@ public final class CometRenderer {
             GL20.glUniform4fv(program.uniform(U_LOOK), LOOK);
             GL20.glUniform3fv(program.uniform(U_HEAD), HEADS);
             GL20.glUniform3fv(program.uniform(U_TRAIL), TRAILS);
+            GL20.glUniform1f(program.uniform(U_PIXEL), FxConfig.pixelArt ? Math.max(2F, Math.round(Minecraft.getInstance().getWindow().getHeight() / 360F)) : 0F);
             program.draw(Comets.CAPACITY * (Comets.TAIL_SEGMENTS + 1) * 6);
             program.end();
         }

@@ -6,7 +6,6 @@ import com.misanthropy.linggango.let_there_be_atmosphere.tweaks.dynamic_fog.Dyna
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -59,7 +58,7 @@ public final class Puddles {
         LocalPlayer player = mc.player;
         boolean any = FxConfig.puddles || FxConfig.rainSplashes || FxConfig.cloudShadows || FxConfig.stormRain || FxConfig.wetSurfaces || FxConfig.sunShadows;
         if (level == null || player == null || !any || !DynamicFogHandler.active()
-                || !level.dimensionType().hasSkyLight() || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL) {
+                || !level.dimensionType().hasSkyLight() || !SkyGate.overworldLike(level)) {
             wetness = raining = damp = 0F;
             heightsLive = false;
             return;

@@ -14,6 +14,7 @@ uniform vec3 Rays;
 uniform sampler2D SunSampler;
 uniform sampler2D DepthSampler;
 uniform float Shadows;
+uniform vec4 ShadowTint;
 uniform sampler2D NoiseSampler;
 uniform vec4 Haze;
 uniform vec4 MistColor;
@@ -27,6 +28,12 @@ flat in float seen;
 in vec3 bloomThen;
 
 out vec4 fragColor;
+
+vec3 shadowed(vec3 color, float k) {
+    vec3 dim = color * k;
+    float luma = dot(dim, vec3(0.2126, 0.7152, 0.0722));
+    return mix(dim, luma * ShadowTint.rgb, ShadowTint.w * 0.5 * smoothstep(0.9, 0.6, k));
+}
 
 void main() {
     vec4 sun = SkyGrade.w > 0.5 ? texture(SunSampler, texCoord) : vec4(0.0);
@@ -63,7 +70,8 @@ void main() {
         vec4 lit = textureGather(SunSampler, corner, 1);
         float near = lean.y < 0 ? (lean.x < 0 ? far.y : far.x) : (lean.x < 0 ? far.z : far.w);
         vec4 w = 1.0 / (1.0 + abs(far - near) * 400.0);
-        color *= dot(lit, w) / (w.x + w.y + w.z + w.w);
+        float k = dot(lit, w) / (w.x + w.y + w.z + w.w);
+        color = shadowed(color, k);
 #else
         ivec2 edge = span - 1;
         float near = texelFetch(SunSampler, clamp(base, ivec2(0), edge), 0).a;
@@ -75,7 +83,8 @@ void main() {
             lit += s.g * w;
             weight += w;
         }
-        color *= lit / weight;
+        float k = lit / weight;
+        color = shadowed(color, k);
 #endif
     }
     if (PuddleColor.w > 0.5 && !hand && sun.r * (1.0 - sky) > 0.0) {
@@ -125,12 +134,14 @@ void main() {
         float size[5] = float[](0.045, 0.022, 0.08, 0.035, 0.13);
         vec3 tint[5] = vec3[](vec3(1.0, 0.78, 0.5), vec3(0.65, 1.0, 0.75), vec3(0.55, 0.72, 1.0), vec3(1.0, 0.62, 0.86), vec3(0.72, 0.92, 1.0));
         vec3 flare = vec3(0.0);
+        vec2 spot = Flare.w > 0.0 ? (floor(texCoord * aspect / Flare.w) + 0.5) * Flare.w / aspect : texCoord;
         for (int i = 0; i < 5; i++) {
-            vec2 from = (texCoord - Flare.xy - axis * at[i]) * aspect;
+            vec2 from = (spot - Flare.xy - axis * at[i]) * aspect;
             float reach = dot(from, from) / (size[i] * size[i]);
             if (reach < 1.0) {
                 float d = sqrt(reach);
-                flare += tint[i] * (1.0 - smoothstep(0.8, 1.0, d)) * (0.5 + 0.5 * smoothstep(0.3, 0.95, d));
+                flare += tint[i] * (Flare.w > 0.0 ? (d > 0.72 ? 1.0 : 0.4)
+                        : (1.0 - smoothstep(0.8, 1.0, d)) * (0.5 + 0.5 * smoothstep(0.3, 0.95, d)));
             }
         }
         color = 1.0 - (1.0 - color) * (1.0 - min(flare * Flare.z * seen * 0.08, 1.0));

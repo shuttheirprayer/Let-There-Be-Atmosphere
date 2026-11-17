@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -63,6 +65,7 @@ public final class Puffs {
     private static final int BREATH = 3;
     private static final int POWDER = 4;
     private static final ResourceLocation SHEET = new ResourceLocation(Let_there_be_atmosphere.MODID, "textures/fx/puffs.png");
+    private static final ResourceLocation PIXEL_SHEET = new ResourceLocation(Let_there_be_atmosphere.MODID, "textures/fx/puffs_pixel.png");
     private static final double[] X = new double[SLOTS];
     private static final double[] Y = new double[SLOTS];
     private static final double[] Z = new double[SLOTS];
@@ -239,7 +242,7 @@ public final class Puffs {
     }
 
     private static void kick(ClientLevel level, LivingEntity e, double fall, double dirX, double dirZ, float speed, boolean land) {
-        double ex = e.getX(), ey = e.getY(), ez = e.getZ();
+        double ex = e.getX(), ey = land ? settle(level, e.getX(), e.getY(), e.getZ()) : e.getY(), ez = e.getZ();
         int kind = ground(level, ex, ey, ez);
         if (kind == 0) return;
         float scale = Mth.clamp(e.getBbWidth() / 0.6F, 0.6F, 1.6F);
@@ -269,6 +272,17 @@ public final class Puffs {
                         0.09F * root, (0.26F + RANDOM.nextFloat() * 0.12F) * big * root, 0.8F, TINT[0], TINT[1], TINT[2], -1E9F);
             }
         }
+    }
+
+    private static double settle(ClientLevel level, double x, double y, double z) {
+        for (int d = 0; d < 3; d++) {
+            CURSOR.set(x, y - 0.02 - d, z);
+            BlockState state = level.getBlockState(CURSOR);
+            if (!state.getFluidState().isEmpty()) return d == 0 ? y : CURSOR.getY() + 0.5;
+            VoxelShape shape = state.getCollisionShape(level, CURSOR);
+            if (!shape.isEmpty()) return d == 0 ? y : CURSOR.getY() + shape.max(Direction.Axis.Y);
+        }
+        return y;
     }
 
     private static int ground(ClientLevel level, double x, double y, double z) {
@@ -401,7 +415,7 @@ public final class Puffs {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         program.begin();
-        SkyProgram.texture(0, SkyProgram.texture(SHEET));
+        SkyProgram.texture(0, SkyProgram.texture(FxConfig.pixelArt ? PIXEL_SHEET : SHEET));
         program.transform(0, MATRIX);
         GL20.glUniform3f(program.uniform(1), -left.x(), -left.y(), -left.z());
         GL20.glUniform3f(program.uniform(2), up.x(), up.y(), up.z());

@@ -425,6 +425,12 @@ public class DynamicFogHandler {
 
     public static boolean active() { return running() && !shaderPack; }
 
+    private static boolean foreign(net.minecraft.client.multiplayer.ClientLevel level) {
+        return level != null && !SkyGate.overworldLike(level) && !level.dimensionType().ultraWarm()
+                && level.effects().skyType() != DimensionSpecialEffects.SkyType.END
+                && BiomeBlend.coverage() <= 0F;
+    }
+
     public static String pausedBy() {
         if (fastGraphics) return "Fast graphics";
         if (shaderPack) return "a shader pack";
@@ -567,6 +573,7 @@ public class DynamicFogHandler {
         FogType fluid = CameraFluid.of(event.getCamera());
         if (fluid == FogType.WATER) { applyWaterFog(event); return; }
         if (fluid != FogType.NONE) return;
+        if (foreign(Minecraft.getInstance().level)) return;
         if (event.getMode() == FogRenderer.FogMode.FOG_SKY) { applySkyFog(event); return; }
         if (event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) return;
 
@@ -722,6 +729,7 @@ public class DynamicFogHandler {
         Vec3  pos = event.getCamera().getPosition();
         float pt  = (float) event.getPartialTick();
         sampleColors(mc, pos, pt);
+        if (foreign(level)) return;
 
         AtmosphereConfigManager.AtmosphereSettings bs = BiomeBlend.settings();
 
@@ -741,7 +749,7 @@ public class DynamicFogHandler {
         float nite = nether ? 0f : ss(Mth.clamp((-sun * 0.70F) + 0.12F,  0f, 1f));
 
         boolean end = level.effects().skyType() == DimensionSpecialEffects.SkyType.END;
-        float bBlend = Mth.clamp((float) biomeTintStrength, 0f, 1f) * (nether || end ? BiomeBlend.coverage() : 1f);
+        float bBlend = Mth.clamp((float) biomeTintStrength, 0f, 1f) * (nether || end || !SkyGate.overworldLike(level) ? BiomeBlend.coverage() : 1f);
         float sBlend = (bs != null ? bs.skyTintStr : (float) skyFogBlendStrength) * sampledSkyVisibility;
         r = Mth.lerp(bBlend, r, tBR); g = Mth.lerp(bBlend, g, tBG); b = Mth.lerp(bBlend, b, tBB);
         r = Mth.lerp(sBlend, r, tSR); g = Mth.lerp(sBlend, g, tSG); b = Mth.lerp(sBlend, b, tSB);

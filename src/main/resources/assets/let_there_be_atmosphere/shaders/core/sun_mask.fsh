@@ -21,6 +21,7 @@ uniform vec4 Wet;
 uniform vec4 Occlusion;
 uniform mat4 ViewProjection;
 uniform vec4 SunShadow;
+uniform vec4 Style;
 
 in vec2 texCoord;
 
@@ -40,9 +41,9 @@ vec3 pointAt(ivec2 pixel) {
 vec2 column(vec2 block) {
     vec2 area = floor(block / 16.0) - HeightCenter;
     if (area.x < -4.0 || area.y < -4.0 || area.x > 3.0 || area.y > 3.0) return vec2(-1.0e6, 0.0);
-    float top = texelFetch(HeightSampler, ivec2(mod(block, 128.0)), 0).r;
-    top -= top > 10000.0 ? 16384.0 : 0.0;
-    return top > 2048.0 ? vec2(top - 4096.0, 1.0) : vec2(top, 0.0);
+    vec3 h = texelFetch(HeightSampler, ivec2(mod(block, 128.0)), 0).rgb;
+    float top = h.r - (h.r > 10000.0 ? 16384.0 : 0.0);
+    return vec2(top - (top > 2048.0 ? 4096.0 : 0.0), h.b);
 }
 
 float columnTop(vec2 block) {
@@ -175,26 +176,24 @@ void main() {
     if (SunShadow.z > 0.0 && distance < 48.0 && Ground.w > 0.5) {
         vec3 n = normal / max(length(normal), 1.0e-6);
         n *= -sign(dot(n, c));
-        ivec2 phase = ivec2(gl_FragCoord.xy) & 1;
+        bool pixel = Style.x > 0.5;
+        vec3 eye = vec3(Ground.x, Ground.z, Ground.y);
+        vec3 snap = pixel ? (floor((eye + c - n * 0.01) * 16.0) + 0.5) / 16.0 - eye : c;
+        ivec2 phase = pixel ? ivec2(0) : ivec2(gl_FragCoord.xy) & 1;
         vec2 wobble = vec2(phase) * 2.0 - 1.0;
         vec3 sun = vec3(SunShadow.xy, 0.0);
-        vec3 dir = normalize(sun + 0.015 * (wobble.x * vec3(0.0, 0.0, 1.0) + wobble.y * vec3(-sun.y, sun.x, 0.0)));
-        vec3 from = vec3(Ground.x, Ground.z, Ground.y) + c + n * (0.04 + length(c) * 0.004);
+        vec3 dir = normalize(sun + 0.03 * Style.y * (wobble.x * vec3(0.0, 0.0, 1.0) + wobble.y * vec3(-sun.y, sun.x, 0.0)));
+        vec3 from = eye + snap + n * (0.04 + length(snap) * 0.004);
         vec2 cell = floor(from.xz);
         vec2 stride = sign(dir.xz);
         vec2 span = 1.0 / max(abs(dir.xz), vec2(1.0e-5));
         vec2 next = (stride * (cell - from.xz) + max(stride, 0.0)) * span;
         float t = 0.0;
         float dark = 0.0;
-        float leaf = 0.0;
         for (int i = 0; i < 24; i++) {
-            vec2 top = column(cell + GroundOrigin.xy);
-            float cover = smoothstep(0.0, 0.05 + 0.06 * t, top.x - from.y - dir.y * t);
-            if (top.y < 0.5) {
-                dark = max(dark, cover);
-            } else if (cover > leaf) {
-                leaf = cover;
-            }
+            vec2 slab = column(cell + GroundOrigin.xy);
+            float soft = pixel ? 0.01 : max(0.005, Style.y * (0.1 + 0.12 * t));
+            dark = max(dark, smoothstep(0.0, soft, slab.x - from.y - dir.y * t) * smoothstep(0.0, soft, from.y + dir.y * min(next.x, next.y) - slab.y));
             if (dark > 0.99) break;
             if (next.x < next.y) {
                 t = next.x;
@@ -207,15 +206,10 @@ void main() {
             }
             if (t > SunShadow.w) break;
         }
-        if (leaf > dark) {
-            vec2 spot = mod(GroundOrigin.xy, 60.0) + from.xz + dir.xz * (4.0 / max(dir.y, 0.2));
-            float field = 0.6 * texture(NoiseSampler, spot / 12.0).r + 0.4 * texture(NoiseSampler, spot / 20.0).g;
-            dark = max(dark, leaf * mix(0.8, 0.0, smoothstep(0.5, 0.56, field)));
-        }
         if (dark < 0.99) {
             float jitter = float(phase.x * 2 + phase.y) * 0.25;
             vec2 size = vec2(textureSize(DepthSampler, 0));
-            vec3 start = c + n * (0.04 + length(c) * 0.004);
+            vec3 start = snap + n * (0.04 + length(snap) * 0.004);
             vec4 clipStart = ViewProjection * vec4(start, 1.0);
             vec4 clipStep = ViewProjection * vec4(dir, 0.0);
             vec4 deep = vec4(InverseTransform[0][3], InverseTransform[1][3], InverseTransform[2][3], InverseTransform[3][3]);
@@ -234,7 +228,7 @@ void main() {
                 float tol = 0.03 + far * 0.006;
                 if (behind <= tol || behind >= 1.0) continue;
                 vec3 body = q * nearer;
-                float w = smoothstep(tol, tol * 2.0, behind) * (1.0 - smoothstep(0.7, 1.0, behind)) * smoothstep(0.3, 0.6, length(body - c));
+                float w = smoothstep(tol, tol * 2.0, behind) * (1.0 - smoothstep(0.7, 1.0, behind)) * smoothstep(0.3, 0.6, length(body - snap));
                 vec2 edge = min(uv, 1.0 - uv);
                 w *= smoothstep(0.0, 0.06, min(edge.x, edge.y));
                 if (w > dark) {
@@ -246,6 +240,7 @@ void main() {
                 dark = max(dark, w);
             }
         }
+        if (pixel) dark = dark > 0.6 ? 1.0 : dark > 0.4 ? 0.5 : 0.0;
         shade *= 1.0 - min(SunShadow.z * dark, 0.75) * (1.0 - smoothstep(32.0, 48.0, distance));
     }
     fragColor = vec4(puddle, shade, mist, clamp(distance / Sun.w, 0.0, 1.0));

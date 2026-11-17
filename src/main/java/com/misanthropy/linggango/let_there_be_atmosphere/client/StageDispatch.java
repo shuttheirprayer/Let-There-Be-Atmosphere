@@ -80,6 +80,7 @@ public final class StageDispatch {
             Birds.onRenderBirdStage(event);
             BatSwarm.onRenderBatSwarmStage(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            ToonOutlines.onRenderToonOutlinesStage(event);
             SunPass.onRenderSunPassStage(event);
             IndoorSunbeams.onRenderIndoorSunbeamsStage(event);
             WaterReflections.onRenderReflectionStage(event);
@@ -98,8 +99,13 @@ public final class StageDispatch {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onStageLowest(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
-        if (stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
+        if (stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_MIPPED_BLOCKS_BLOCKS) {
+            ToonOutlines.onTerrainDone(event);
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            ToonOutlines.onEntitiesDone(event);
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
             Rainbow.onRenderRainbowStage(event);
+            ToonOutlines.onPlantsDone(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             ViewCapture.onRenderViewReleaseStage(event);
         }

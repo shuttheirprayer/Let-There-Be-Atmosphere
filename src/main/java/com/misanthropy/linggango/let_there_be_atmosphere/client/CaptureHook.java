@@ -159,6 +159,30 @@ public final class CaptureHook {
                 case "lava" -> com.misanthropy.linggango.let_there_be_atmosphere.client.fx.NetherFx.capture(arg);
                 case "wind" -> com.misanthropy.linggango.let_there_be_atmosphere.client.fx.Wind.pin(arg.equals("off") ? Float.NaN : Float.parseFloat(arg));
                 case "close" -> mc.setScreen(null);
+                case "menu" -> {
+                    com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.AtmosphereScreen.startOn(Integer.parseInt(arg));
+                    com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.AtmosphereKeybinds.openScreen(mc);
+                }
+                case "click" -> {
+                    String[] c = arg.split(" ");
+                    double cx = Double.parseDouble(c[0]), cy = Double.parseDouble(c[1]);
+                    int button = c.length > 2 ? Integer.parseInt(c[2]) : 0;
+                    if (mc.screen != null) {
+                        mc.screen.mouseClicked(cx, cy, button);
+                        mc.screen.mouseReleased(cx, cy, button);
+                    }
+                }
+                case "key" -> {
+                    String[] k = arg.split(" ");
+                    if (mc.screen != null) mc.screen.keyPressed(Integer.parseInt(k[0]), 0, k.length > 1 ? Integer.parseInt(k[1]) : 0);
+                }
+                case "scroll" -> {
+                    String[] c = arg.split(" ");
+                    if (mc.screen != null) mc.screen.mouseScrolled(Double.parseDouble(c[0]), Double.parseDouble(c[1]), Double.parseDouble(c[2]));
+                }
+                case "type" -> {
+                    if (mc.screen != null) for (char ch : arg.toCharArray()) mc.screen.charTyped(ch, 0);
+                }
                 case "freeze" -> com.misanthropy.linggango.let_there_be_atmosphere.client.fx.WindSway.frozen = arg.equals("on");
                 case "quit" -> { mc.stop(); return; }
                 default -> Diagnostics.LOG.warn("[capture] unknown step {}", line);
@@ -167,9 +191,22 @@ public final class CaptureHook {
     }
 
     private static final java.util.Map<String, long[]> PROBES = new java.util.HashMap<>();
+    private static final java.util.Map<String, Float> COSTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean scripted() {
+        return steps != null && !steps.isEmpty();
+    }
+
+    private static boolean probing() {
+        return probes && (scripted() || com.misanthropy.linggango.let_there_be_atmosphere.client.fx.FxConfig.debugOverlay);
+    }
+
+    public static java.util.Map<String, Float> costs() {
+        return COSTS;
+    }
 
     public static void probeBegin(String name) {
-        if (steps == null || steps.isEmpty() || !probes) return;
+        if (!probing()) return;
         long[] p = PROBES.computeIfAbsent(name, k -> {
             long[] a = new long[4 + 3];
             for (int i = 0; i < 4; i++) a[i] = org.lwjgl.opengl.GL15.glGenQueries();
@@ -180,7 +217,11 @@ public final class CaptureHook {
             long ns = org.lwjgl.opengl.GL33.glGetQueryObjecti64((int) p[slot], org.lwjgl.opengl.GL15.GL_QUERY_RESULT);
             p[5] += ns;
             p[6]++;
-            if (p[6] == 600) {
+            COSTS.merge(name, ns / 1000F, (old, now) -> old * 0.95F + now * 0.05F);
+            if (p[6] == 600 && !scripted()) {
+                p[5] = 0;
+                p[6] = 0;
+            } else if (p[6] == 600) {
                 Diagnostics.LOG.info("[capture] probe {} avg {} us", name, String.format("%.1f", p[5] / 600.0 / 1000.0));
                 p[5] = 0;
                 p[6] = 0;
@@ -190,7 +231,7 @@ public final class CaptureHook {
     }
 
     public static void probeEnd(String name) {
-        if (steps == null || steps.isEmpty() || !probes) return;
+        if (!probing()) return;
         long[] p = PROBES.get(name);
         if (p == null) return;
         org.lwjgl.opengl.GL15.glEndQuery(org.lwjgl.opengl.GL33.GL_TIME_ELAPSED);

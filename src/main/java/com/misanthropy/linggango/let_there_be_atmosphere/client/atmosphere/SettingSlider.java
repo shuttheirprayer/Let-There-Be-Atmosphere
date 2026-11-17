@@ -47,7 +47,19 @@ public class SettingSlider extends AbstractWidget {
 
     private int trackSpan() { return Math.max(1, getWidth() - HANDLE_W); }
 
-    private float raw() { return min + (float) value * range; }
+    public float raw() { return min + (float) value * range; }
+
+    public float range() { return range; }
+
+    public void setRaw(float raw) {
+        setValue((raw - min) / range);
+    }
+
+    static String text(double value, int decimals, String suffix) {
+        DecimalFormat format = new DecimalFormat("0" + (decimals > 0 ? "." + "0".repeat(decimals) : ""),
+                new DecimalFormatSymbols(Locale.ROOT));
+        return format.format("%".equals(suffix) ? value * 100.0 : value) + suffix;
+    }
 
     private String readout() {
         return format.format(percent ? raw() * 100f : raw()) + suffix;

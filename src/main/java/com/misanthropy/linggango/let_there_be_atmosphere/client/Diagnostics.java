@@ -15,6 +15,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -97,9 +101,10 @@ public final class Diagnostics {
     public static final int CAVE_DRIPS = 70;
     public static final int RIVERS = 71;
     public static final int INDOOR_SUNBEAMS = 72;
+    public static final int OUTLINES = 73;
 
     private static final String[] LABELS = {
-            "fog", "clouds", "story", "comets", "hazeband", "lightmap", "mist", "aurora", "glow", "rainbow", "grade", "bloom", "shadows", "rays", "lightning", "haze", "groundmist", "cave", "puddles", "lava", "waterrays", "litter", "sway", "blades", "shore", "wake", "caustics", "fireflies", "butterflies", "stars", "sparkles", "sheen", "birds", "nether", "netherdust", "endsky", "enddust", "portal", "rain", "storm", "ripples", "blizzard", "sandstorm", "tumbleweeds", "endair", "netherstorm", "netherrays", "lavafx", "wind", "windpush", "windbits", "windsound", "rustle", "bubbles", "deepdark", "waterfall", "netherportal", "deepwater", "airmist", "occlusion", "flare", "sunshadows", "reflections", "lensdrops", "puffs", "fish", "batswarm", "wetplayer", "frost", "flicker", "cavedrips", "rivers", "sunbeams"
+            "fog", "clouds", "story", "comets", "hazeband", "lightmap", "mist", "aurora", "glow", "rainbow", "grade", "bloom", "shadows", "rays", "lightning", "haze", "groundmist", "cave", "puddles", "lava", "waterrays", "litter", "sway", "blades", "shore", "wake", "caustics", "fireflies", "butterflies", "stars", "sparkles", "sheen", "birds", "nether", "netherdust", "endsky", "enddust", "portal", "rain", "storm", "ripples", "blizzard", "sandstorm", "tumbleweeds", "endair", "netherstorm", "netherrays", "lavafx", "wind", "windpush", "windbits", "windsound", "rustle", "bubbles", "deepdark", "waterfall", "netherportal", "deepwater", "airmist", "occlusion", "flare", "sunshadows", "reflections", "lensdrops", "puffs", "fish", "batswarm", "wetplayer", "frost", "flicker", "cavedrips", "rivers", "sunbeams", "outlines"
     };
 
     private static final String[] COMPAT = {"embeddium", "rubidium", "sodium", "oculus", "iris", "optifine"};
@@ -182,6 +187,31 @@ public final class Diagnostics {
         g.drawString(mc.font, head, x + 4, y + 4, 0xFFFFE9A8, false);
         for (int slot = 0; slot < LABELS.length; slot++) {
             g.drawString(mc.font, lines[slot], x + 4, y + 4 + (slot + 1) * lineHeight, color(slot, drawnFrame), false);
+        }
+        costs(g, mc, lineHeight);
+    }
+
+    private static void costs(GuiGraphics g, Minecraft mc, int lineHeight) {
+        List<Map.Entry<String, Float>> sorted = new ArrayList<>(CaptureHook.costs().entrySet());
+        if (sorted.isEmpty()) return;
+        sorted.sort((a, b) -> Float.compare(b.getValue(), a.getValue()));
+        int shown = Math.min(sorted.size(), 18);
+        String title = "GPU time per pass (us)";
+        int width = mc.font.width(title);
+        String[] rows = new String[shown];
+        for (int i = 0; i < shown; i++) {
+            Map.Entry<String, Float> entry = sorted.get(i);
+            rows[i] = String.format(Locale.ROOT, "%6.1f  %s", entry.getValue(), entry.getKey().replace("minecraft:", ""));
+            width = Math.max(width, mc.font.width(rows[i]));
+        }
+        int x = mc.getWindow().getGuiScaledWidth() - width - 12;
+        int top = 4 + 2 * lineHeight + 8;
+        g.fill(x, top, x + width + 8, top + (shown + 1) * lineHeight + 7, 0xE0101018);
+        g.drawString(mc.font, title, x + 4, top + 4, 0xFFFFE9A8, false);
+        for (int i = 0; i < shown; i++) {
+            float us = sorted.get(i).getValue();
+            int color = us > 400F ? 0xFFFF6B5C : us > 150F ? 0xFFFFC85C : 0xFF7FE07F;
+            g.drawString(mc.font, rows[i], x + 4, top + 4 + (i + 1) * lineHeight, color, false);
         }
     }
 

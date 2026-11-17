@@ -19,6 +19,7 @@
         { "name": "BloomStrength", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "Rays", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "Shadows", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ShadowTint", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 0.0 ] },
         { "name": "Haze", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
         { "name": "MistColor", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
         { "name": "PuddleColor", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },

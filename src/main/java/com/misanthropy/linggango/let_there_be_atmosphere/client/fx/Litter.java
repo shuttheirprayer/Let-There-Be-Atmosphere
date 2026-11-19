@@ -258,6 +258,27 @@ public final class Litter {
         AGE[pick] = 0;
     }
 
+    public static void changed(ClientLevel current, BlockPos pos) {
+        if (!anchored || current != level || grounded == 0) return;
+        int cx = SectionPos.blockToSectionCoord(pos.getX()), cz = SectionPos.blockToSectionCoord(pos.getZ());
+        int slot = Math.floorMod(cx, GRID) + Math.floorMod(cz, GRID) * GRID;
+        if (HELD[slot] != key(cx, cz)) return;
+        int first = slot * PER_CHUNK, solid = SOLID_BASE + slot * SOLID_PER_CHUNK;
+        unseat(first, first + PER_CHUNK, pos);
+        unseat(solid, solid + SOLID_PER_CHUNK, pos);
+    }
+
+    private static void unseat(int from, int to, BlockPos pos) {
+        for (int i = from; i < to; i++) {
+            int o = i * 4;
+            if (ROW[1][o + 3] == 0F || Mth.floor(ROW[0][o] + anchorX) != pos.getX() || Mth.floor(ROW[0][o + 2] + anchorZ) != pos.getZ()) continue;
+            int above = Mth.floor(ROW[0][o + 1] + anchorY) - pos.getY();
+            if (above != 0 && above != 1) continue;
+            ROW[1][o + 3] = 0F;
+            markDirty(i, i + 1);
+        }
+    }
+
     static boolean ready(int cx, int cz) {
         return level.hasChunk(cx, cz) && level.getLightEngine().lightOnInSection(SectionPos.of(cx, 0, cz));
     }

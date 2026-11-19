@@ -63,6 +63,7 @@ public final class GrassBlades {
     private static final int[] LOW = new int[GRID * GRID];
     private static final int[] HIGH = new int[GRID * GRID];
     private static final AABB[] BOX = new AABB[GRID * GRID];
+    private static final boolean[] CHANGED = new boolean[GRID * GRID];
     private static final IntBuffer FIRSTS = BufferUtils.createIntBuffer(GRID * GRID);
     private static final IntBuffer COUNTS = BufferUtils.createIntBuffer(GRID * GRID);
     private static final BlockPos.MutableBlockPos CURSOR = new BlockPos.MutableBlockPos();
@@ -79,6 +80,7 @@ public final class GrassBlades {
     private static ClientLevel level;
     private static int sweep;
     private static int count;
+    private static boolean anyChanged;
 
     static {
         java.util.Arrays.fill(HELD, Long.MIN_VALUE);
@@ -122,6 +124,7 @@ public final class GrassBlades {
             markDirty(0, SLOTS);
             now = 0F;
         }
+        rebuildChanged();
         step(player.getBlockX(), player.getBlockZ(), now);
         Diagnostics.mark(Diagnostics.BLADES, Diagnostics.detail() ? count + " grass blocks" : null);
     }
@@ -130,6 +133,8 @@ public final class GrassBlades {
         for (float[] row : ROW) java.util.Arrays.fill(row, 0F);
         java.util.Arrays.fill(HELD, Long.MIN_VALUE);
         java.util.Arrays.fill(PLACED, 0);
+        java.util.Arrays.fill(CHANGED, false);
+        anyChanged = false;
         count = 0;
         anchored = false;
         markDirty(0, SLOTS);
@@ -159,6 +164,26 @@ public final class GrassBlades {
         fill(pick, wx, wz, HELD[pick] == key ? -1000F : now);
         HELD[pick] = ready(wx, wz) ? key : Long.MIN_VALUE;
         AGE[pick] = 0;
+    }
+
+    public static void changed(ClientLevel current, BlockPos pos) {
+        if (!anchored || current != level) return;
+        int cx = SectionPos.blockToSectionCoord(pos.getX()), cz = SectionPos.blockToSectionCoord(pos.getZ());
+        int slot = Math.floorMod(cx, GRID) + Math.floorMod(cz, GRID) * GRID;
+        if (HELD[slot] != key(cx, cz) || pos.getY() < current.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) - 41) return;
+        CHANGED[slot] = true;
+        anyChanged = true;
+    }
+
+    private static void rebuildChanged() {
+        if (!anyChanged) return;
+        anyChanged = false;
+        for (int slot = 0; slot < CHANGED.length; slot++) {
+            if (!CHANGED[slot]) continue;
+            CHANGED[slot] = false;
+            long key = HELD[slot];
+            if (key != Long.MIN_VALUE) fill(slot, (int) (key >> 32), (int) key, -1000F);
+        }
     }
 
     private static boolean ready(int cx, int cz) {

@@ -1,6 +1,8 @@
 package com.misanthropy.linggango.let_there_be_atmosphere.mixin.atmosphere;
 
+import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.GrassBlades;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.IndoorSunbeams;
+import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.Litter;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.NetherPortalFx;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.SkyHeights;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -18,5 +20,7 @@ public abstract class ClientLevelHeightsMixin {
         SkyHeights.changed((ClientLevel) (Object) this, pos);
         NetherPortalFx.changed((ClientLevel) (Object) this, pos, old, now);
         IndoorSunbeams.changed((ClientLevel) (Object) this, pos);
+        GrassBlades.changed((ClientLevel) (Object) this, pos);
+        Litter.changed((ClientLevel) (Object) this, pos);
     }
 }

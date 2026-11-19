@@ -333,6 +333,8 @@ public final class StoryClouds {
         out[2] = level.effects().getCloudHeight() + (float) StoryCloudConfig.heightOffset - (float) camY;
         out[3] = (float) cell;
         out[4] = shape.radius() * 2 + 1;
+        out[5] = shape.thickness();
+        out[6] = shape.second() ? shape.secondOffset() : 0F;
         return true;
     }
 

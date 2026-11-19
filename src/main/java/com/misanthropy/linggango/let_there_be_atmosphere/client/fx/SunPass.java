@@ -40,7 +40,7 @@ public final class SunPass {
     private static final ResourceLocation CLOUDS = new ResourceLocation("textures/environment/clouds.png");
     private static final Vector4f SUN = new Vector4f();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
-    private static final float[] STORY = new float[5];
+    private static final float[] STORY = new float[7];
     private static final BlockPos.MutableBlockPos SURFACE = new BlockPos.MutableBlockPos();
     static final float[] RAYS = new float[3];
 
@@ -224,7 +224,8 @@ public final class SunPass {
             ViewCapture.VIEW_PROJECTION.get(MATRIX);
             GL20.glUniformMatrix4fv(maskProgram.uniform(14), false, MATRIX);
             GL20.glUniform4f(maskProgram.uniform(15), sunX, sunY, sunShade, 40F);
-            GL20.glUniform4f(maskProgram.uniform(16), FxConfig.pixelArt ? 1F : 0F, (float) FxConfig.sunShadowSoftness, 0F, 0F);
+            GL20.glUniform4f(maskProgram.uniform(16), FxConfig.pixelArt ? 1F : 0F, (float) FxConfig.sunShadowSoftness,
+                    story ? STORY[5] : Float.isNaN(cloudHeight) ? -1F : 2F, story ? STORY[6] : 0F);
             mask.bindWrite(true);
             CaptureHook.probeBegin("sun mask");
             maskProgram.draw(3);

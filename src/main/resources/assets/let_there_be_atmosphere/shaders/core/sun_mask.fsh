@@ -65,10 +65,14 @@ void main() {
         fragColor = vec4(Ray.z > 0.0 ? exp(-dot(offset, offset) * 3.0) * open : 0.0, 1.0, 1.0, 1.0);
         return;
     }
-    if (Cloud.z > 4.0) {
+    if (Style.z >= 0.0) {
         vec4 unclamped = InverseTransform * vec4(texCoord * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
         vec3 q = unclamped.w > 0.0 ? unclamped.xyz / unclamped.w : p * 1.0e4;
-        if (q.y > Cloud.z - 2.0 - length(q) * 0.03) {
+        float slack = length(q) * 0.03;
+        float above = q.y - Cloud.z;
+        bool lower = above > -2.0 - slack && above < Style.z + slack;
+        bool upper = Style.w > 0.0 && above > Style.w - 2.0 - slack && above < Style.w + Style.z + slack;
+        if ((lower || upper) && (Ground.w < 0.5 || Ground.z + q.y > columnTop(floor(Ground.xy + q.xz) + GroundOrigin.xy) + 2.5)) {
             fragColor = vec4(0.0, 1.0, 1.0, 1.0);
             return;
         }

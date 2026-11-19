@@ -85,7 +85,7 @@ public final class Mist {
         base *= 1F - 0.4F * rain;
         target = BiomeFx.on(FxConfig.groundMist, BiomeFx.GROUND_MIST) ? Math.min(base, 1F) * (float) BiomeFx.amount(FxConfig.groundMistDensity, BiomeFx.GROUND_MIST) : 0F;
 
-        if (ticks++ % 40 == 0 || Float.isNaN(floorTarget)) floorTarget = sampleFloor(level, player.getBlockX(), player.getBlockZ());
+        if (ticks++ % 10 == 0 || Float.isNaN(floorTarget)) floorTarget = sampleFloor(level, player.getBlockX(), player.getBlockZ());
     }
 
     private static float sampleFloor(ClientLevel level, int x, int z) {
@@ -116,11 +116,11 @@ public final class Mist {
         long now = Util.getNanos();
         float dt = frameAt == 0L ? 1F : Math.min((now - frameAt) / 1.0E9F, 1F);
         frameAt = now;
-        swamp += (swampTarget - swamp) * (1F - (float) Math.exp(-dt * 0.15F));
+        swamp += (swampTarget - swamp) * (1F - (float) Math.exp(-dt * 0.6F));
         float want = Mth.lerp(swamp, target, Math.min(1.3F * (float) FxConfig.groundMistDensity, 3F));
-        amount += (want - amount) * (1F - (float) Math.exp(-dt * 0.15F));
+        amount += (want - amount) * (1F - (float) Math.exp(-dt * 0.6F));
         if (!Float.isNaN(floorTarget)) {
-            floor = Float.isNaN(floor) ? floorTarget : floor + (floorTarget - floor) * (1F - (float) Math.exp(-dt * 0.3F));
+            floor = Float.isNaN(floor) ? floorTarget : floor + (floorTarget - floor) * (1F - (float) Math.exp(-dt * 1.5F));
         }
         float seconds = Wind.seconds(level, partialTick);
         float speed = 1.2F * Wind.gust(seconds) * dt * Tempo.rate();
@@ -134,7 +134,8 @@ public final class Mist {
     }
 
     static float top(double cameraY) {
-        return floor - (float) cameraY;
+        // never bury the camera: under the floor the shader thickens the mist ~10x and blinds you in pits or after a drop
+        return Math.min(floor - (float) cameraY, -1.5F);
     }
 
     static float density() {

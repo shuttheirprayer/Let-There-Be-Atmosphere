@@ -32,14 +32,13 @@ public class ListRow extends AbstractButton {
     protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean on = picked.getAsBoolean();
-        AtmosphereUi.widget(g, x, y, w, h, isHovered);
-        if (isFocused()) AtmosphereUi.focusRing(g, x, y, w, h);
-
-        AtmosphereUi.checkbox(g, x + 3, y + (h - 20) / 2, on);
-
         Minecraft mc = Minecraft.getInstance();
-        g.drawCenteredString(mc.font, AtmosphereUi.fit(mc.font, label, w - 52), x + w / 2 + 11,
-                y + (h - 8) / 2, on || isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM);
+        int by = y + (h - 9) / 2;
+        g.fill(x, by, x + 9, by + 9, 0xFF000000);
+        g.renderOutline(x, by, 9, 9, isHovered ? 0xFFFFFFFF : 0x80FFFFFF);
+        if (on) g.fill(x + 2, by + 2, x + 7, by + 7, AtmosphereUi.VALUE);
+        AtmosphereUi.label(g, mc.font, x + 14, y + (h - 8) / 2, w - 14, label,
+                on || isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM);
     }
 
     @Override

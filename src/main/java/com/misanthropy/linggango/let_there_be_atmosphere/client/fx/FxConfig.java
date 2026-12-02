@@ -91,6 +91,7 @@ public final class FxConfig {
     public static boolean sunShadows               = true;
     public static double  sunShadowStrength        = 0.5;
     public static double  sunShadowSoftness        = 0.5;
+    public static int     shadowResolution         = 1;
     public static int     shadowTintHex            = 0x5A6CB8;
     public static double  shadowTint               = 0.35;
 
@@ -199,7 +200,9 @@ public final class FxConfig {
     public static double  grassBladesDensity   = 1.0;
     public static int     grassBladesStyle     = 0;
     public static boolean vividSky             = true;
+    public static boolean vividSkySoft         = false;
     public static double  fogClarity           = 0.0;
+    public static double  depthHaze            = 0.0;
     public static boolean sunBurst             = false;
     public static boolean starSky              = false;
     public static boolean milkyWay             = true;
@@ -342,6 +345,7 @@ public final class FxConfig {
         sunShadows          = bool(p, "sunShadows",       true);
         sunShadowStrength   = num(p, "sunShadowStrength", 0.5,   0.0, 1.5);
         sunShadowSoftness   = num(p, "sunShadowSoftness", 0.5,   0.0, 1.0);
+        shadowResolution    = (int) num(p, "shadowResolution", 1, 0.0, 2.0);
         shadowTintHex       = hex(p, "shadowTintHex",     0x5A6CB8);
         shadowTint          = num(p, "shadowTint",        0.35,  0.0, 1.0);
         sunLightTint        = bool(p, "sunLightTint",     true);
@@ -439,7 +443,9 @@ public final class FxConfig {
         grassBladesDensity  = num(p, "grassBladesDensity", 1.0,  0.0, 1.0);
         grassBladesStyle    = (int) num(p, "grassBladesStyle", 0,  0.0, 1.0);
         vividSky            = bool(p, "vividSky",         true);
+        vividSkySoft        = bool(p, "vividSkySoft",     false);
         fogClarity          = num(p, "fogClarity",        0.0,   0.0, 1.0);
+        depthHaze           = num(p, "depthHaze",         0.0,   0.0, 1.0);
         sunBurst            = bool(p, "sunBurst",         false);
         starSky             = bool(p, "starSky",          false);
         milkyWay            = bool(p, "milkyWay",         true);
@@ -675,6 +681,7 @@ public final class FxConfig {
         out.put(P + "sunShadows", sunShadows);
         out.put(P + "sunShadowStrength", sunShadowStrength);
         out.put(P + "sunShadowSoftness", sunShadowSoftness);
+        out.put(P + "shadowResolution", shadowResolution);
         out.note("The colour shadows lean toward, like the cool blue shade on a sunny day. Strength 0 keeps them plain grey.");
         out.putHex(P + "shadowTintHex", shadowTintHex);
         out.put(P + "shadowTint", shadowTint);
@@ -849,8 +856,12 @@ public final class FxConfig {
         out.put(P + "grassBladesDensity", grassBladesDensity);
         out.note("A bold sky that follows the sun: deep blue over a cyan horizon by day, magenta over orange at sunrise and sunset.");
         out.put(P + "vividSky", vividSky);
-        out.note("Clear air: pushes daytime fog out to the edge of your render distance. Caves and rain keep their fog.");
+        out.note("Soft sky colours: keeps the biome's own sky by day, violet over a peach horizon at sunrise and sunset.");
+        out.put(P + "vividSkySoft", vividSkySoft);
+        out.note("Clear air: pushes daytime fog out to the edge of your render distance. Caves, rain and biomes with their own fog keep theirs.");
         out.put(P + "fogClarity", fogClarity);
+        out.note("Depth haze: daytime fog starts close and fades on past your render distance, so far land turns pale and soft instead of cutting off.");
+        out.put(P + "depthHaze", depthHaze);
         out.note("A pixel starburst around the sun.");
         out.put(P + "sunBurst", sunBurst);
         out.put(P + "sunBurstStrength", sunBurstStrength);

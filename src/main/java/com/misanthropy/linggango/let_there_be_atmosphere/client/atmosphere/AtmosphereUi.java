@@ -13,6 +13,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
+import java.util.function.Function;
+import java.util.function.Predicate;
+
 public final class AtmosphereUi {
     private AtmosphereUi() {}
 
@@ -20,9 +23,9 @@ public final class AtmosphereUi {
     public static final ResourceLocation SLIDER = new ResourceLocation("textures/gui/slider.png");
     public static final ResourceLocation CHECKBOX = new ResourceLocation("textures/gui/checkbox.png");
 
-    public static final int PANEL = 0xFF343B47;
-    public static final int RAIL = 0xFF2B313B;
-    public static final int WELL = 0xFF232830;
+    public static final int PANEL = 0xEA1D2129;
+    public static final int RAIL = 0x5A000000;
+    public static final int WELL = 0x46000000;
 
     public static final int TEXT = 0xFFFFFFFF;
     public static final int TEXT_DIM = 0xFFC2C7D0;
@@ -32,6 +35,79 @@ public final class AtmosphereUi {
     public static final int ON = 0xFF7FE07F;
     public static final int OFF = 0xFF9A9A9A;
     public static final int NOTICE = 0xFFFFC85C;
+
+    public static final int MUTED = 0xFF5C626C;
+    public static final int NO_SWATCH = Integer.MIN_VALUE;
+
+    public static Predicate<AbstractWidget> changed = w -> false;
+    public static Function<AbstractWidget, Object> defaults = w -> null;
+
+    public static int labelColor(AbstractWidget w, boolean hot) {
+        return !w.active ? MUTED : hot ? TEXT : TEXT_DIM;
+    }
+
+    public static int valueColor(AbstractWidget w) {
+        return !w.active ? MUTED : changed.test(w) ? VALUE : TEXT_SOFT;
+    }
+
+    public static void ledger(GuiGraphics g, Font font, int x, int y, int w, String label, String value,
+                              int labelColor, int valueColor, int swatch) {
+        int valueW = value == null ? 0 : font.width(value);
+        int swatchW = swatch == NO_SWATCH ? 0 : 10;
+        String name = fit(font, label, w - valueW - swatchW - 14);
+        g.drawString(font, name, x, y, labelColor, true);
+        if (value == null) return;
+        int valueX = x + w - valueW;
+        int dotsEnd = valueX - swatchW - 4;
+        for (int dx = x + font.width(name) + 4; dx < dotsEnd; dx += 3) g.fill(dx, y + 7, dx + 1, y + 8, 0x5AFFFFFF);
+        if (swatchW > 0) {
+            g.fill(valueX - 10, y, valueX - 2, y + 8, 0xFF000000);
+            if (swatch < 0) g.fill(valueX - 9, y + 1, valueX - 3, y + 7, 0xFF596273);
+            else g.fill(valueX - 9, y + 1, valueX - 3, y + 7, 0xFF000000 | swatch);
+        }
+        g.drawString(font, value, valueX, y, valueColor, true);
+    }
+
+    public static void track(GuiGraphics g, int x, int y, int w, double fraction, double defaultFraction, boolean hot, boolean active) {
+        int knob = x + 1 + (int) Math.round(Mth.clamp(fraction, 0D, 1D) * (w - 3));
+        g.fill(x, y, x + w, y + 2, 0x38FFFFFF);
+        if (!active) return;
+        g.fill(x, y, knob, y + 2, hot ? VALUE : 0xC8FFE9A8);
+        if (defaultFraction >= 0D && defaultFraction <= 1D) {
+            int mark = x + 1 + (int) Math.round(defaultFraction * (w - 3));
+            g.fill(mark, y - 2, mark + 1, y + 4, 0x90FFFFFF);
+        }
+        g.fill(knob - 1, y - 3, knob + 2, y + 5, hot ? TEXT : 0xFFE0E0E0);
+    }
+
+    public static void label(GuiGraphics g, Font font, int x, int y, int maxW, String text, int color) {
+        g.drawString(font, fit(font, text, maxW), x, y, color, true);
+    }
+
+    public static int valueAt(GuiGraphics g, Font font, int right, int y, String text, int color) {
+        int x = right - font.width(text);
+        g.drawString(font, text, x, y, color, true);
+        return x;
+    }
+
+    public static void toggle(GuiGraphics g, int x, int y, boolean on, boolean hot, boolean active) {
+        int w = 18, h = 9;
+        int fill = !active ? 0xFF2A2E35 : on ? 0xFF4E9A5A : 0xFF30353E;
+        g.fill(x, y, x + w, y + h, fill);
+        g.renderOutline(x, y, w, h, hot && active ? 0xFFFFFFFF : 0x60FFFFFF);
+        int knobX = on ? x + w - 8 : x + 1;
+        g.fill(knobX, y + 1, knobX + 7, y + h - 1, !active ? 0xFF5C626C : on ? 0xFFFFFFFF : 0xFFB8BEC8);
+    }
+
+    public static void box(GuiGraphics g, int x, int y, int w, int h, boolean hot, boolean active, boolean strong) {
+        g.fill(x, y, x + w, y + h, strong ? (hot ? 0x60FFE9A8 : 0x38FFE9A8) : hot && active ? 0x30FFFFFF : 0x18FFFFFF);
+        g.renderOutline(x, y, w, h, !active ? 0x20FFFFFF : strong ? 0xC0FFE9A8 : hot ? 0xA0FFFFFF : 0x48FFFFFF);
+    }
+
+    public static int shade(int argb, float factor) {
+        int a = Math.round((argb >>> 24) * Mth.clamp(factor, 0F, 1F));
+        return Math.max(a, 4) << 24 | argb & 0xFFFFFF;
+    }
 
     public static void surface(GuiGraphics g, int x, int y, int w, int h, int color) {
         if (w <= 0 || h <= 0) return;

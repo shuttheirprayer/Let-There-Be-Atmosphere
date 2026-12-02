@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.DayCurves;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.FxConfig;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.Lightning;
+import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.VividSky;
 import com.misanthropy.linggango.let_there_be_atmosphere.tweaks.dynamic_fog.DynamicFogHandler;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -21,10 +22,17 @@ public abstract class CloudColorMixin {
         float fogBlend = (float) FxConfig.cloudFogBlend;
         float stormDarken = (float) DynamicFogHandler.weatherCloudDarken;
         float flash = Lightning.flash();
-        if (nightDarken <= 0F && fogBlend <= 0F && stormDarken <= 0F && flash <= 0F) return color;
+        float soft = VividSky.softWeight();
+        if (nightDarken <= 0F && fogBlend <= 0F && stormDarken <= 0F && flash <= 0F && soft <= 0F) return color;
 
         ClientLevel level = (ClientLevel) (Object) this;
         double r = color.x, g = color.y, b = color.z;
+
+        if (soft > 0F) {
+            r = Mth.lerp(soft, (float) r, (VividSky.ZENITH[0] + VividSky.HORIZON[0]) * 0.5F);
+            g = Mth.lerp(soft, (float) g, (VividSky.ZENITH[1] + VividSky.HORIZON[1]) * 0.5F);
+            b = Mth.lerp(soft, (float) b, (VividSky.ZENITH[2] + VividSky.HORIZON[2]) * 0.5F);
+        }
 
         if (nightDarken > 0F) {
             float night = DayCurves.nightFraction(level.getDayTime() % DayCurves.PERIOD + partialTick);

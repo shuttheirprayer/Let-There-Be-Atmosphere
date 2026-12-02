@@ -41,6 +41,7 @@ public final class SunPass {
     private static final Vector4f SUN = new Vector4f();
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final float[] STORY = new float[7];
+    private static final int[] SHADOW_SCALES = {4, 2, 1};
     private static final BlockPos.MutableBlockPos SURFACE = new BlockPos.MutableBlockPos();
     static final float[] RAYS = new float[3];
 
@@ -150,7 +151,8 @@ public final class SunPass {
         if (shadow <= 0F && ray <= 0F && flare <= 0F && occlusion <= 0F && sunShade <= 0F && !haze && !mist && !puddle && !wet && !(sky && StarSky.on())) return;
 
         RenderTarget main = mc.getMainRenderTarget();
-        mask = fit(mask, Math.max(main.width / 2, 1), Math.max(main.height / 2, 1), false);
+        int maskScale = SHADOW_SCALES[Mth.clamp(FxConfig.shadowResolution, 0, 2)];
+        mask = fit(mask, Math.max(main.width / maskScale, 1), Math.max(main.height / maskScale, 1), false);
         float aspect = (float) main.width / Math.max(main.height, 1);
         boolean aimed = ray > 0F || flare > 0F;
         float u = aimed ? SUN.x / SUN.w * 0.5F + 0.5F : 0.5F;
@@ -219,6 +221,9 @@ public final class SunPass {
                 GL20.glUniform4f(maskProgram.uniform(4), 0F, 0F, 1F, 0F);
             }
             if (cover != 0) SkyProgram.texture(4, cover);
+            boolean mobs = SceneDepth.ready();
+            SkyProgram.texture(6, mobs ? SceneDepth.solidDepth() : main.getDepthTextureId());
+            SkyProgram.texture(5, mobs ? SceneDepth.terrainDepth() : main.getDepthTextureId());
             GL20.glUniform1f(maskProgram.uniform(11), cover != 0 ? 1F : 0F);
             GL20.glUniform4f(maskProgram.uniform(13), occlusion, 1.5F, main.height * 0.5F * ViewCapture.PROJECTION.m11(), 0F);
             ViewCapture.VIEW_PROJECTION.get(MATRIX);
@@ -226,6 +231,7 @@ public final class SunPass {
             GL20.glUniform4f(maskProgram.uniform(15), sunX, sunY, sunShade, 40F);
             GL20.glUniform4f(maskProgram.uniform(16), FxConfig.pixelArt ? 1F : 0F, (float) FxConfig.sunShadowSoftness,
                     story ? STORY[5] : Float.isNaN(cloudHeight) ? -1F : 2F, story ? STORY[6] : 0F);
+            GL20.glUniform1f(maskProgram.uniform(17), maskScale);
             mask.bindWrite(true);
             CaptureHook.probeBegin("sun mask");
             maskProgram.draw(3);
@@ -436,7 +442,7 @@ public final class SunPass {
         }
         float strength = (float) FxConfig.cloudShadowStrength * SkyGlow.smooth(0.05F, 0.3F, sunY) * clear
                 * exposure(level, camera) * (StoryCloudConfig.enabled && StoryCloudConfig.pastel ? 0.55F : 1F);
-        if (strength < 0.004F || ViewCapture.fogEnd <= ViewCapture.fogStart) {
+        if (strength < 0.004F || ViewCapture.fogEnd <= 1F) {
             Diagnostics.skip(Diagnostics.SHADOWS, "too faint right now");
             return 0F;
         }

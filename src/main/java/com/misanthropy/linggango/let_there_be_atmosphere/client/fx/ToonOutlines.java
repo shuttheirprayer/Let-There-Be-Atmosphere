@@ -17,20 +17,16 @@ import org.lwjgl.opengl.GL20;
 public final class ToonOutlines {
     private ToonOutlines() {}
 
-    private static TextureTarget terrain, plants, entities;
-    private static int captured;
+    private static TextureTarget terrain;
+    private static boolean captured;
 
-    private static boolean wanted() {
+    static boolean wanted() {
         return FxConfig.toonOutlines && FxConfig.toonOutlineStrength > 0.0 && DynamicFogHandler.active() && !ColorGrade.shaderPackActive();
     }
 
     private static void release() {
         if (terrain != null) terrain.destroyBuffers();
-        if (plants != null) plants.destroyBuffers();
-        if (entities != null) entities.destroyBuffers();
         terrain = null;
-        plants = null;
-        entities = null;
     }
 
     private static TextureTarget snapshot(TextureTarget into, RenderTarget main) {
@@ -45,25 +41,13 @@ public final class ToonOutlines {
     }
 
     public static void onTerrainDone(RenderLevelStageEvent event) {
-        captured = 0;
+        captured = false;
         if (!wanted()) {
             release();
             return;
         }
         terrain = snapshot(terrain, Minecraft.getInstance().getMainRenderTarget());
-        captured = 1;
-    }
-
-    public static void onPlantsDone(RenderLevelStageEvent event) {
-        if (captured != 1) return;
-        plants = snapshot(plants, Minecraft.getInstance().getMainRenderTarget());
-        captured = 2;
-    }
-
-    public static void onEntitiesDone(RenderLevelStageEvent event) {
-        if (captured != 2) return;
-        entities = snapshot(entities, Minecraft.getInstance().getMainRenderTarget());
-        captured = 3;
+        captured = true;
     }
 
     public static void onRenderToonOutlinesStage(RenderLevelStageEvent event) {
@@ -72,7 +56,7 @@ public final class ToonOutlines {
             Diagnostics.skip(Diagnostics.OUTLINES, "disabled or a shader pack owns the image");
             return;
         }
-        if (!ViewCapture.fresh || captured != 3) {
+        if (!ViewCapture.fresh || !captured || !SceneDepth.ready()) {
             Diagnostics.skip(Diagnostics.OUTLINES, "depth snapshots missed this frame");
             return;
         }
@@ -94,8 +78,8 @@ public final class ToonOutlines {
         RenderSystem.blendFunc(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.ZERO);
         program.begin();
         SkyProgram.texture(0, terrain.getDepthTextureId());
-        SkyProgram.texture(1, plants.getDepthTextureId());
-        SkyProgram.texture(2, entities.getDepthTextureId());
+        SkyProgram.texture(1, SceneDepth.terrainDepth());
+        SkyProgram.texture(2, SceneDepth.solidDepth());
         GL20.glUniform4f(program.uniform(0), Math.max(1, Math.round(main.height / 540F * (float) FxConfig.toonOutlineWidth)),
                 (float) FxConfig.toonOutlineStrength, near, far);
         GL20.glUniform4f(program.uniform(1), reach * 0.6F, reach, FxConfig.toonOutlineBlocks ? 0.7F : 0F, main.height * 0.5F * ViewCapture.PROJECTION.m11());
@@ -110,7 +94,7 @@ public final class ToonOutlines {
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         main.bindWrite(true);
-        captured = 0;
+        captured = false;
         Diagnostics.mark(Diagnostics.OUTLINES, null);
     }
 }

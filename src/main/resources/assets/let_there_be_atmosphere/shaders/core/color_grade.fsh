@@ -61,9 +61,10 @@ void main() {
     }
     if (Shadows > 0.5 && !hand) {
         ivec2 pixel = ivec2(gl_FragCoord.xy);
-        ivec2 base = pixel / 2;
-        ivec2 lean = (pixel & 1) * 2 - 1;
         ivec2 span = textureSize(SunSampler, 0);
+        int scale = max(int(float(textureSize(DepthSampler, 0).y) / float(span.y) + 0.5), 1);
+        ivec2 base = pixel / scale;
+        ivec2 lean = ivec2(greaterThanEqual((pixel - base * scale) * 2, ivec2(scale))) * 2 - 1;
 #ifdef GL_ARB_gpu_shader5
         vec2 corner = vec2(base + min(lean, ivec2(0)) + 1) / vec2(span);
         vec4 far = textureGather(SunSampler, corner, 3);

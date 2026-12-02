@@ -30,7 +30,6 @@
     "embeddium.EmbeddiumCloudShaderMixin",
     "embeddium.EmbeddiumFlickerShaderMixin",
     "embeddium.EmbeddiumFlickerUniformMixin",
-    "embeddium.EmbeddiumFogOptionsMixin",
     "embeddium.EmbeddiumGlowShaderMixin",
     "embeddium.EmbeddiumGlowUniformMixin",
     "embeddium.EmbeddiumRainShaderMixin",

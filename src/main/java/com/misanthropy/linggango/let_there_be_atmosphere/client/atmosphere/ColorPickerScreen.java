@@ -157,6 +157,8 @@ public class ColorPickerScreen extends Screen {
         if (minecraft != null) minecraft.setScreen(parent);
     }
 
+    private final PeekFade peek = new PeekFade();
+
     @Override
     public void onClose() { close(); }
 
@@ -165,6 +167,14 @@ public class ColorPickerScreen extends Screen {
 
     @Override
     public void render(@NonNull GuiGraphics g, int mx, int my, float pt) {
+        float fade = peek.step(peek.rightHeld() ? 1F : drag != 0 ? 0.65F : 0F);
+        float alpha = 1F - fade;
+        boolean layered = peek.begin(g, alpha);
+        if (!layered || alpha > 0.003F) drawPicker(g, layered ? -1 : mx, layered ? -1 : my, pt);
+        peek.end(g, alpha);
+    }
+
+    private void drawPicker(GuiGraphics g, int mx, int my, float pt) {
         int c = currentRgb();
 
         AtmosphereUi.surface(g, left, top, PANEL_W, PANEL_H, AtmosphereUi.PANEL);
@@ -224,6 +234,10 @@ public class ColorPickerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 1) {
+            peek.rightDown();
+            return true;
+        }
         if (super.mouseClicked(mx, my, button)) return true;
 
         int sx = left + 14, sy = top + 34;
@@ -254,6 +268,10 @@ public class ColorPickerScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        if (button == 1) {
+            peek.rightUpWasTap();
+            return true;
+        }
         if (drag != 0) {
             drag = 0;
             playUi(SoundEvents.NOTE_BLOCK_HAT, 0.8f + hue);

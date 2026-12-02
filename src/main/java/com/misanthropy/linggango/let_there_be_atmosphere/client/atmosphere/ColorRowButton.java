@@ -41,18 +41,13 @@ public class ColorRowButton extends AbstractButton {
     protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         int color = get.getAsInt();
-        AtmosphereUi.widget(g, x, y, w, h, isHovered);
-        if (isFocused()) AtmosphereUi.focusRing(g, x, y, w, h);
-
-        int size = h - 8;
-        AtmosphereUi.swatch(g, x + w - size - 6, y + 4, size, color);
-
         Minecraft mc = Minecraft.getInstance();
-        AtmosphereUi.pair(g, mc.font, x + (w - size) / 2, y + (h - 8) / 2,
-                AtmosphereUi.fit(mc.font, name, w - 90),
-                color < 0 ? "Default" : ColorMath.hex(color),
-                isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM,
-                color < 0 ? AtmosphereUi.TEXT_SOFT : AtmosphereUi.VALUE);
+        int sy = y + (h - 10) / 2;
+        g.fill(x + w - 22, sy, x + w, sy + 10, isHovered && active ? 0xFFFFFFFF : 0xFF000000);
+        g.fill(x + w - 21, sy + 1, x + w - 1, sy + 9, color < 0 ? 0xFF596273 : 0xFF000000 | color);
+        int hexX = AtmosphereUi.valueAt(g, mc.font, x + w - 26, y + (h - 8) / 2,
+                color < 0 ? "auto" : ColorMath.hex(color), AtmosphereUi.valueColor(this));
+        AtmosphereUi.label(g, mc.font, x, y + (h - 8) / 2, hexX - x - 6, name, AtmosphereUi.labelColor(this, isHovered));
     }
 
     @Override

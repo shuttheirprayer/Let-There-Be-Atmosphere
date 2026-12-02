@@ -10,7 +10,9 @@
         { "name": "NoiseSampler" },
         { "name": "NearSampler" },
         { "name": "MaskSampler" },
-        { "name": "TileSampler" }
+        { "name": "TileSampler" },
+        { "name": "TerrainSampler" },
+        { "name": "GroundSampler" }
     ],
     "uniforms": [
         { "name": "InverseTransform", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
@@ -20,6 +22,7 @@
         { "name": "Horizon", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
         { "name": "Zenith", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
         { "name": "Tiles", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
-        { "name": "Pixel", "type": "float", "count": 1, "values": [ 0.0 ] }
+        { "name": "Pixel", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Detail", "type": "float", "count": 2, "values": [ 1000000.0, 1000001.0 ] }
     ]
 }

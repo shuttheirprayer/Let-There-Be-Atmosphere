@@ -33,6 +33,8 @@ public final class SkyHeights {
     private static final boolean[] DIRTY = new boolean[CHUNKS * CHUNKS];
     private static final boolean[] RAIN = new boolean[16];
     private static final FloatBuffer COLUMN = BufferUtils.createFloatBuffer(16 * 16 * 3);
+    private static final int THIN_REACH = 4;
+    private static final double[] BULK = new double[1];
 
     private static int texture;
     private static int rainMode;
@@ -61,8 +63,9 @@ public final class SkyHeights {
         centerX = SectionPos.blockToSectionCoord(blockX);
         centerZ = SectionPos.blockToSectionCoord(blockZ);
         int done = 0;
-        for (int pass = 0; pass < 2 && done < PER_TICK; pass++) {
-            for (int i = 0; i < HELD.length && done < PER_TICK; i++) {
+        for (int pass = 0; pass < 2; pass++) {
+            int limit = pass == 0 ? CHUNKS : PER_TICK;
+            for (int i = 0; i < HELD.length && done < limit; i++) {
                 int slot = (sweep + i) % HELD.length;
                 int sx = slot % CHUNKS, sz = slot / CHUNKS;
                 int cx = wanted(centerX, sx), cz = wanted(centerZ, sz);
@@ -113,7 +116,7 @@ public final class SkyHeights {
                     COLUMN.put(OPEN).put(NO_RAIN).put(OPEN);
                     continue;
                 }
-                int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                int top = caster(chunk, cx, cz, x, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
                 CURSOR.set(x, top, z);
                 BlockState surface = chunk.getBlockState(CURSOR);
                 boolean leaves = surface.is(BlockTags.LEAVES);
@@ -130,6 +133,19 @@ public final class SkyHeights {
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, sx * 16, sz * 16, 16, 16, GL11.GL_RGB, GL11.GL_FLOAT, COLUMN);
         HELD[slot] = chunk == null ? Long.MIN_VALUE : key;
         AGE[slot] = 0;
+    }
+
+    private static int caster(LevelChunk chunk, int cx, int cz, int x, int top, int z) {
+        int stop = Math.max(top - THIN_REACH, chunk.getMinBuildHeight());
+        for (int y = top; y > stop; y--) {
+            CURSOR.set((cx << 4) + x, y, (cz << 4) + z);
+            BlockState state = chunk.getBlockState(CURSOR);
+            if (!state.getFluidState().isEmpty() || state.isSolidRender(chunk, CURSOR)) return y;
+            BULK[0] = 0.0;
+            state.getShape(chunk, CURSOR).forAllBoxes((x0, y0, z0, x1, y1, z1) -> BULK[0] += (x1 - x0) * (y1 - y0) * (z1 - z0));
+            if (BULK[0] >= 0.5) return y;
+        }
+        return top;
     }
 
     private static void quarts(LevelChunk chunk, int cx, int cz) {

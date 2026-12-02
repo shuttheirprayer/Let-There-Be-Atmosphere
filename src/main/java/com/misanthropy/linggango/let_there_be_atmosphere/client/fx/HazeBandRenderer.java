@@ -58,6 +58,12 @@ public final class HazeBandRenderer {
             g = Mth.lerp(coverage, g, ((bs.hazeHex >> 8) & 0xFF) / 255F);
             b = Mth.lerp(coverage, b, (bs.hazeHex & 0xFF) / 255F);
         }
+        float soft = VividSky.softWeight();
+        if (soft > 0F) {
+            r = Mth.lerp(soft, r, VividSky.HORIZON[0]);
+            g = Mth.lerp(soft, g, VividSky.HORIZON[1]);
+            b = Mth.lerp(soft, b, VividSky.HORIZON[2]);
+        }
 
         double camY = event.getCamera().getPosition().y;
         float sea = level.getSeaLevel();

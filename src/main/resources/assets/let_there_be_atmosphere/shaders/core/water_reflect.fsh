@@ -6,6 +6,8 @@ uniform sampler2D SolidSampler;
 uniform sampler2D NoiseSampler;
 uniform sampler2D NearSampler;
 uniform sampler2D MaskSampler;
+uniform sampler2D TerrainSampler;
+uniform sampler2D GroundSampler;
 uniform mat4 InverseTransform;
 uniform mat4 ViewProjection;
 uniform vec4 Surface;
@@ -13,6 +15,7 @@ uniform vec4 Waves;
 uniform vec4 Horizon;
 uniform vec4 Zenith;
 uniform float Pixel;
+uniform vec2 Detail;
 
 in vec2 texCoord;
 
@@ -57,6 +60,13 @@ bool sloped(ivec2 px, vec3 c, float height) {
     vec3 up = pointAt(px + ivec2(0, 1)) - c, down = c - pointAt(px - ivec2(0, 1));
     vec3 n = cross(dot(right, right) < dot(left, left) ? right : left, dot(up, up) < dot(down, down) ? up : down);
     return abs(n.y) > 0.95 * length(n);
+}
+
+vec3 sceneAt(vec2 ndc) {
+    vec2 uv = ndc * 0.5 + 0.5;
+    ivec2 at = clamp(ivec2(uv * size), ivec2(0), ivec2(size) - 1);
+    bool covered = texelFetch(SolidSampler, at, 0).r < texelFetch(TerrainSampler, at, 0).r;
+    return covered ? texture(GroundSampler, uv).rgb : texture(SceneSampler, uv).rgb;
 }
 
 float edgeFade(vec2 ndc) {
@@ -131,11 +141,14 @@ void main() {
     else if (span.y < 0.0) k = min(k, (-1.0 - s0.y) / span.y);
     s1 = mix(s0, s1, clamp(k, 0.0, 1.0));
 
+    float coarse = smoothstep(Detail.x, Detail.y, dist);
+    int steps = coarse > 0.5 ? STEPS / 3 : STEPS;
     float prevW = c0.w;
     float lo = 0.0;
     float hi = -1.0;
     for (int i = 1; i <= STEPS; i++) {
-        float u = float(i) / float(STEPS);
+        if (i > steps) break;
+        float u = float(i) / float(steps);
         u *= u;
         vec3 s = mix(s0, s1, u);
         float rw = 1.0 / s.z;
@@ -163,7 +176,7 @@ void main() {
         }
         vec3 s = mix(s0, s1, hi);
         if (unproject(s.xy, depthAt(s.xy)).y + Surface.x > plane - 0.1) {
-            hit = texture(SceneSampler, s.xy * 0.5 + 0.5).rgb;
+            hit = sceneAt(s.xy);
             fade = (k < 1.0 ? smoothstep(0.0, 0.3, (1.0 - hi) * length(span * k)) : 1.0) * smoothstep(0.0, 0.25, 1.0 - abs(s.x));
         }
     }
@@ -191,7 +204,7 @@ void main() {
         float trust = (1.0 - smoothstep(0.8, 0.95, abs(side))) * smoothstep(0.0, 0.1, top - r.y);
         open = 1.0 - smoothstep(0.0, 0.25, r.y - top);
         if (ld >= 1.0) {
-            sky = mix(sky, texture(SceneSampler, look * 0.5 + 0.5).rgb, trust);
+            sky = mix(sky, sceneAt(look), trust);
         } else {
             vec3 q = unproject(look, ld) - p;
             float along = dot(q, r);
@@ -206,7 +219,7 @@ void main() {
             float sd = depthAt(sq);
             if (sd >= 1.0) {
                 float trust = edgeFade(sq);
-                sky = mix(sky, texture(SceneSampler, sq * 0.5 + 0.5).rgb, trust);
+                sky = mix(sky, sceneAt(sq), trust);
                 open = mix(open, 1.0, trust);
                 break;
             }
@@ -215,7 +228,7 @@ void main() {
             if (along <= 0.5 || q.y + Surface.x < plane - 0.1) break;
             if (i == 3 || abs(along - t) < 0.02 * along) {
                 float trust = (1.0 - smoothstep(0.02, 0.06, length(cross(q - p, r)) / along)) * edgeFade(sq);
-                sky = mix(sky, texture(SceneSampler, sq * 0.5 + 0.5).rgb, trust);
+                sky = mix(sky, sceneAt(sq), trust);
                 open = mix(open, 1.0, trust);
                 break;
             }

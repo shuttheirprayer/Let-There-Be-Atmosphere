@@ -31,6 +31,12 @@ public final class BiomeBlend {
 
     private static float covSky, covAmbient, covDawn, covNight, covHaze;
 
+    private static final int CONFIGURED = 3, START = 4, END = 5, FLOATS = 6, HEXES = 21;
+    private static final int SKY = 0, AMBIENT = 1, DAWN = 2, NIGHT = 3, HAZE = 4, RAIN = 5, THUNDER = 6, WATER = 7;
+    private static final float EASE = 0.045F;
+    private static final float[] WANT = new float[HEXES + 32];
+    private static final float[] HAVE = new float[HEXES + 32];
+
     public static AtmosphereSettings settings() { return anyConfigured ? BLEND : null; }
 
     public static float coverage() { return configuredWeight; }
@@ -54,10 +60,10 @@ public final class BiomeBlend {
     public static void update(Level level, Vec3 pos) {
         if (AtmosphereConfigManager.ATMOSPHERES.isEmpty()) {
             int fc = DynamicFogHandler.defaultFogHex;
-            fogR = ((fc >> 16) & 0xFF) / 255F;
-            fogG = ((fc >> 8)  & 0xFF) / 255F;
-            fogB = ( fc        & 0xFF) / 255F;
-            reset();
+            WANT[0] = ((fc >> 16) & 0xFF) / 255F;
+            WANT[1] = ((fc >> 8)  & 0xFF) / 255F;
+            WANT[2] = ( fc        & 0xFF) / 255F;
+            forgetBiomes();
             return;
         }
 
@@ -159,57 +165,98 @@ public final class BiomeBlend {
             }
         }
 
-        if (total <= 0.0) { reset(); return; }
+        if (total <= 0.0) { forgetBiomes(); return; }
 
-        fogR = (float) (fr / total);
-        fogG = (float) (fg / total);
-        fogB = (float) (fb / total);
+        WANT[0] = (float) (fr / total);
+        WANT[1] = (float) (fg / total);
+        WANT[2] = (float) (fb / total);
+        WANT[CONFIGURED] = (float) (configured / total);
+        if (configured > 0.0) {
+            WANT[START] = (float) (fogStart / configured);
+            WANT[END]   = (float) (fogEnd   / configured);
+        }
+        double[] sums = {skyTint, rainMult, nearHaze, voidStr, waterDist, sat, bright, dawnStr, nightStr, heightFog,
+                fogDensity, nightNear, nightFar, hazeStr, sphere};
+        for (int i = 0; i < sums.length; i++) WANT[FLOATS + i] = (float) (sums[i] / total);
+        want(SKY, skyR, skyG, skyB, skyW, total);
+        want(AMBIENT, ambR, ambG, ambB, ambW, total);
+        want(DAWN, dawnR, dawnG, dawnB, dawnW, total);
+        want(NIGHT, nitR, nitG, nitB, nitW, total);
+        want(HAZE, hazR, hazG, hazB, hazW, total);
+        want(RAIN, rainR, rainG, rainB, rainW, total);
+        want(THUNDER, thunR, thunG, thunB, thunW, total);
+        want(WATER, watR, watG, watB, watW, total);
+    }
 
-        configuredWeight = (float) (configured / total);
-        anyConfigured = configured > 0.0;
+    private static void forgetBiomes() {
+        WANT[CONFIGURED] = 0F;
+        for (int slot = 0; slot < 8; slot++) WANT[HEXES + slot * 4 + 3] = 0F;
+    }
+
+    private static void want(int slot, double r, double g, double b, double w, double total) {
+        int at = HEXES + slot * 4;
+        if (w > 0.0) {
+            WANT[at] = (float) (r / w);
+            WANT[at + 1] = (float) (g / w);
+            WANT[at + 2] = (float) (b / w);
+        }
+        WANT[at + 3] = (float) (w / total);
+    }
+
+    public static void ease(boolean snap) {
+        float k = snap ? 1F : EASE;
+        for (int i = 0; i < HAVE.length; i++) HAVE[i] += (WANT[i] - HAVE[i]) * k;
+        fogR = HAVE[0];
+        fogG = HAVE[1];
+        fogB = HAVE[2];
+        configuredWeight = HAVE[CONFIGURED];
+        anyConfigured = configuredWeight > 0.002F;
         if (!anyConfigured) {
+            configuredWeight = 0F;
             covSky = covAmbient = covDawn = covNight = covHaze = 0F;
             return;
         }
+        BLEND.fogStart = HAVE[START];
+        BLEND.fogEnd   = HAVE[END];
+        BLEND.skyTintStr       = HAVE[FLOATS];
+        BLEND.rainMult         = HAVE[FLOATS + 1];
+        BLEND.nearHaze         = HAVE[FLOATS + 2];
+        BLEND.voidFogStr       = HAVE[FLOATS + 3];
+        BLEND.waterFogDist     = HAVE[FLOATS + 4];
+        BLEND.satBoost         = HAVE[FLOATS + 5];
+        BLEND.brightness       = HAVE[FLOATS + 6];
+        BLEND.dawnDuskStr      = HAVE[FLOATS + 7];
+        BLEND.nightStr         = HAVE[FLOATS + 8];
+        BLEND.heightFogStr     = HAVE[FLOATS + 9];
+        BLEND.fogDensity       = HAVE[FLOATS + 10];
+        BLEND.nightFogStartMul = HAVE[FLOATS + 11];
+        BLEND.nightFogEndMul   = HAVE[FLOATS + 12];
+        BLEND.hazeStrength     = HAVE[FLOATS + 13];
+        BLEND.sphereFog        = HAVE[FLOATS + 14] > 0.5F;
+        covSky     = cover(SKY);     BLEND.skyHex        = hex(SKY);
+        covAmbient = cover(AMBIENT); BLEND.ambientHex    = hex(AMBIENT);
+        covDawn    = cover(DAWN);    BLEND.dawnDuskHex   = hex(DAWN);
+        covNight   = cover(NIGHT);   BLEND.nightHex      = hex(NIGHT);
+        covHaze    = cover(HAZE);    BLEND.hazeHex       = hex(HAZE);
+        BLEND.rainFogHex    = hex(RAIN);
+        BLEND.thunderFogHex = hex(THUNDER);
+        BLEND.waterFogHex   = hex(WATER);
+    }
 
-        BLEND.fogStart = (float) (fogStart / configured);
-        BLEND.fogEnd   = (float) (fogEnd   / configured);
+    private static float cover(int slot) {
+        return HAVE[HEXES + slot * 4 + 3];
+    }
 
-        BLEND.skyTintStr   = (float) (skyTint   / total);
-        BLEND.rainMult     = (float) (rainMult  / total);
-        BLEND.nearHaze     = (float) (nearHaze  / total);
-        BLEND.voidFogStr   = (float) (voidStr   / total);
-        BLEND.waterFogDist = (float) (waterDist / total);
-        BLEND.satBoost     = (float) (sat       / total);
-        BLEND.brightness   = (float) (bright    / total);
-        BLEND.dawnDuskStr  = (float) (dawnStr   / total);
-        BLEND.nightStr     = (float) (nightStr  / total);
-        BLEND.heightFogStr = (float) (heightFog / total);
-        BLEND.fogDensity       = (float) (fogDensity / total);
-        BLEND.nightFogStartMul = (float) (nightNear  / total);
-        BLEND.nightFogEndMul   = (float) (nightFar   / total);
-        BLEND.hazeStrength     = (float) (hazeStr    / total);
-        BLEND.sphereFog    = sphere * 2.0 > total;
-
-        covSky     = (float) (skyW / total); BLEND.skyHex        = pack(skyR,  skyG,  skyB,  skyW);
-        covAmbient = (float) (ambW / total); BLEND.ambientHex    = pack(ambR,  ambG,  ambB,  ambW);
-        BLEND.rainFogHex    = pack(rainR, rainG, rainB, rainW);
-        BLEND.thunderFogHex = pack(thunR, thunG, thunB, thunW);
-        BLEND.waterFogHex   = pack(watR,  watG,  watB,  watW);
-        covDawn       = (float) (dawnW / total); BLEND.dawnDuskHex   = pack(dawnR, dawnG, dawnB, dawnW);
-        covNight      = (float) (nitW  / total); BLEND.nightHex      = pack(nitR,  nitG,  nitB,  nitW);
-        covHaze       = (float) (hazW  / total); BLEND.hazeHex       = pack(hazR,  hazG,  hazB,  hazW);
+    private static int hex(int slot) {
+        int at = HEXES + slot * 4;
+        if (HAVE[at + 3] <= 0.002F) return -1;
+        int r = Mth.clamp(Math.round(HAVE[at]), 0, 255);
+        int g = Mth.clamp(Math.round(HAVE[at + 1]), 0, 255);
+        int b = Mth.clamp(Math.round(HAVE[at + 2]), 0, 255);
+        return (r << 16) | (g << 8) | b;
     }
 
     private static int red(int hex)   { return (hex >> 16) & 0xFF; }
     private static int green(int hex) { return (hex >> 8)  & 0xFF; }
     private static int blue(int hex)  { return hex         & 0xFF; }
-
-    private static int pack(double r, double g, double b, double w) {
-        if (w <= 0.0) return -1;
-        int ri = Mth.clamp((int) Math.round(r / w), 0, 255);
-        int gi = Mth.clamp((int) Math.round(g / w), 0, 255);
-        int bi = Mth.clamp((int) Math.round(b / w), 0, 255);
-        return (ri << 16) | (gi << 8) | bi;
-    }
 }

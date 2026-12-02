@@ -29,7 +29,6 @@ public final class WaterReflections {
 
     private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
     private static final float[] FOG = new float[3];
-    private static TextureTarget solid;
     private static TextureTarget water;
     private static TextureTarget scene;
     private static TextureTarget reflect;
@@ -58,8 +57,7 @@ public final class WaterReflections {
     private static int freshWidth = -1;
     private static ClientLevel freshLevel;
 
-    public static void onRenderReflectionSolidStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
+    static boolean arm(RenderLevelStageEvent event) {
         armed = false;
         taken = false;
         String why = !FxConfig.waterReflections || FxConfig.waterReflectionStrength <= 0.0 ? "disabled"
@@ -69,31 +67,27 @@ public final class WaterReflections {
                 || !SkyProgram.WATER_REFLECT_DEPTH.ready() || !SkyProgram.WATER_COPY.ready() || !SkyProgram.WATER_TILES.ready() ? "shader failed to load, see the log" : null;
         if (why != null) {
             Diagnostics.skip(Diagnostics.REFLECTIONS, why);
-            return;
+            return false;
         }
-        if (SkyGate.air(event, Diagnostics.REFLECTIONS) == null) return;
+        if (SkyGate.air(event, Diagnostics.REFLECTIONS) == null) return false;
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         rows = waterRows(event, (main.height + 1) / 2);
         if (rows == 0) {
             Diagnostics.skip(Diagnostics.REFLECTIONS, "looking above the horizon");
-            return;
+            return false;
         }
         if (!waterLikely()) {
             Diagnostics.skip(Diagnostics.REFLECTIONS, "no water on screen");
-            return;
+            return false;
         }
-        CaptureHook.probeBegin("reflect_copy");
-        solid = fit(solid, main, true);
-        blit(main, solid, GL11.GL_DEPTH_BUFFER_BIT, Math.min(rows * 2, main.height));
-        main.bindWrite(false);
-        CaptureHook.probeEnd("reflect_copy");
         armed = true;
+        return true;
     }
 
     public static void onRenderReflectionWaterStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !armed) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !armed || !SceneDepth.ready()) return;
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        water = fit(water, main, false);
+        water = fit(water, main);
         CaptureHook.probeBegin("reflect_near");
         mask(main);
         CaptureHook.probeEnd("reflect_near");
@@ -117,7 +111,7 @@ public final class WaterReflections {
     public static void onRenderReflectionStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !armed) return;
         armed = false;
-        if (!taken || !ViewCapture.fresh) {
+        if (!taken || !ViewCapture.fresh || !SceneDepth.ready() || SceneDepth.terrainColour() == 0) {
             Diagnostics.skip(Diagnostics.REFLECTIONS, "the water pass did not run this frame");
             return;
         }
@@ -135,8 +129,8 @@ public final class WaterReflections {
         if (live) {
             frame = main.getColorTextureId();
         } else {
-            scene = fit(scene, main, false);
-            blit(main, scene, GL11.GL_COLOR_BUFFER_BIT, main.height);
+            scene = fit(scene, main);
+            blit(main, scene);
             frame = scene.getColorTextureId();
         }
         int halfWidth = (main.width + 1) / 2;
@@ -151,13 +145,15 @@ public final class WaterReflections {
         if (reuse) {
             freshAge++;
         } else {
-            depth(main, halfWidth, halfHeight);
+            depth(halfWidth, halfHeight);
             Vec3 sky = ViewCapture.skyColor(level, eye, partialTick);
             program.begin();
             SkyProgram.texture(5, near.getColorTextureId());
             SkyProgram.texture(4, nearDepth.getColorTextureId());
             SkyProgram.texture(3, Haze.noiseTexture());
-            SkyProgram.texture(2, solid.getDepthTextureId());
+            SkyProgram.texture(8, SceneDepth.terrainColour());
+            SkyProgram.texture(7, SceneDepth.terrainDepth());
+            SkyProgram.texture(2, SceneDepth.solidDepth());
             SkyProgram.texture(1, main.getDepthTextureId());
             SkyProgram.texture(0, frame);
             int linear = live ? ColorGrade.sceneSampler() : 0;
@@ -173,6 +169,9 @@ public final class WaterReflections {
             GL20.glUniform4f(program.uniform(4), FOG[0], FOG[1], FOG[2], open(level, eye));
             GL20.glUniform4f(program.uniform(5), (float) sky.x, (float) sky.y, (float) sky.z, spread);
             GL20.glUniform1f(program.uniform(7), FxConfig.pixelArt ? 1F : 0F);
+            int detail = mc.options.renderDistance().get();
+            float lodFrom = mc.options.getEffectiveRenderDistance() > detail ? detail * 16F - 24F : 1.0E6F;
+            GL20.glUniform2f(program.uniform(8), lodFrom, lodFrom + 32F);
             reflect.setClearColor(0F, 0F, 0F, 0F);
             reflect.clear(Minecraft.ON_OSX);
             reflect.bindWrite(true);
@@ -197,7 +196,7 @@ public final class WaterReflections {
         RenderSystem.colorMask(true, true, true, false);
         resolve.begin();
         SkyProgram.texture(5, near.getColorTextureId());
-        SkyProgram.texture(4, solid.getDepthTextureId());
+        SkyProgram.texture(4, SceneDepth.solidDepth());
         SkyProgram.texture(3, main.getDepthTextureId());
         SkyProgram.texture(2, water.getColorTextureId());
         SkyProgram.texture(1, frame);
@@ -256,7 +255,7 @@ public final class WaterReflections {
         SkyProgram program = SkyProgram.WATER_REFLECT_NEAR;
         program.begin();
         SkyProgram.texture(1, main.getDepthTextureId());
-        SkyProgram.texture(0, solid.getDepthTextureId());
+        SkyProgram.texture(0, SceneDepth.solidDepth());
         program.draw(3);
         program.end();
         RenderSystem.disableScissor();
@@ -271,7 +270,7 @@ public final class WaterReflections {
         reduce.end();
     }
 
-    private static void depth(RenderTarget main, int halfWidth, int halfHeight) {
+    private static void depth(int halfWidth, int halfHeight) {
         if (nearDepth == null || nearDepth.width != halfWidth || nearDepth.height != halfHeight) {
             nearDepth = fitHalf(nearDepth, halfWidth, halfHeight);
             GlStateManager._bindTexture(nearDepth.getColorTextureId());
@@ -280,9 +279,7 @@ public final class WaterReflections {
         nearDepth.bindWrite(true);
         SkyProgram program = SkyProgram.WATER_REFLECT_DEPTH;
         program.begin();
-        SkyProgram.texture(1, main.getDepthTextureId());
-        SkyProgram.texture(0, solid.getDepthTextureId());
-        GL20.glUniform1f(program.uniform(0), rows);
+        SkyProgram.texture(0, SceneDepth.terrainDepth());
         program.draw(3);
         program.end();
     }
@@ -344,10 +341,10 @@ public final class WaterReflections {
         return open;
     }
 
-    private static void blit(RenderTarget from, RenderTarget to, int bits, int rows) {
+    private static void blit(RenderTarget from, RenderTarget to) {
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, from.frameBufferId);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, to.frameBufferId);
-        GlStateManager._glBlitFrameBuffer(0, 0, from.width, rows, 0, 0, to.width, rows, bits, GL11.GL_NEAREST);
+        GlStateManager._glBlitFrameBuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
     }
 
     private static TextureTarget fitHalf(TextureTarget target, int width, int height) {
@@ -362,15 +359,14 @@ public final class WaterReflections {
         return target;
     }
 
-    private static TextureTarget fit(TextureTarget target, RenderTarget main, boolean depth) {
+    private static TextureTarget fit(TextureTarget target, RenderTarget main) {
         if (target == null) {
-            target = new TextureTarget(main.width, main.height, depth, Minecraft.ON_OSX);
+            target = new TextureTarget(main.width, main.height, false, Minecraft.ON_OSX);
         } else if (target.width != main.width || target.height != main.height) {
             target.resize(main.width, main.height, Minecraft.ON_OSX);
-        } else if (!depth || main.isStencilEnabled() == target.isStencilEnabled()) {
+        } else {
             return target;
         }
-        if (depth && main.isStencilEnabled() && !target.isStencilEnabled()) target.enableStencil();
         target.setFilterMode(GL11.GL_LINEAR);
         return target;
     }

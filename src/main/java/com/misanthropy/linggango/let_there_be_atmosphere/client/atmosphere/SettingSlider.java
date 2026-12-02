@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 public class SettingSlider extends AbstractWidget {
-    private static final int HANDLE_W = 8;
+    private static final int HANDLE_W = 2;
 
     private final String label;
     private final String suffix;
@@ -50,6 +50,12 @@ public class SettingSlider extends AbstractWidget {
     public float raw() { return min + (float) value * range; }
 
     public float range() { return range; }
+
+    public boolean dragging() { return dragging; }
+
+    public String label() { return label; }
+
+    public String readoutText() { return readout(); }
 
     public void setRaw(float raw) {
         setValue((raw - min) / range);
@@ -118,15 +124,12 @@ public class SettingSlider extends AbstractWidget {
     protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean hot = isHovered || dragging;
-
-        AtmosphereUi.sliderTrack(g, x, y, w, h);
-        AtmosphereUi.sliderHandle(g, x + (int) (value * trackSpan()), y, h, hot);
-        if (isFocused()) AtmosphereUi.focusRing(g, x, y, w, h);
-
         Minecraft mc = Minecraft.getInstance();
-        AtmosphereUi.pair(g, mc.font, x + w / 2, y + (h - 8) / 2,
-                AtmosphereUi.fit(mc.font, label, w - 90), readout(),
-                hot ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM, AtmosphereUi.VALUE);
+        int valueX = AtmosphereUi.valueAt(g, mc.font, x + w, y + 1, readout(),
+                dragging ? AtmosphereUi.TEXT : AtmosphereUi.valueColor(this));
+        AtmosphereUi.label(g, mc.font, x, y + 1, valueX - x - 6, label, AtmosphereUi.labelColor(this, hot));
+        double def = AtmosphereUi.defaults.apply(this) instanceof Number n ? (n.floatValue() - min) / range : -1D;
+        AtmosphereUi.track(g, x, y + h - 5, w, value, def, hot || isFocused(), active);
     }
 
     @Override

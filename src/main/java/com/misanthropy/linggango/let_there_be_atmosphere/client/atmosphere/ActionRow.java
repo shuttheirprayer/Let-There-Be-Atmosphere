@@ -31,14 +31,20 @@ public class ActionRow extends AbstractButton {
     @Override
     protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        AtmosphereUi.widget(g, x, y, w, h, isHovered);
-        if (isFocused()) AtmosphereUi.focusRing(g, x, y, w, h);
-
         Minecraft mc = Minecraft.getInstance();
-        AtmosphereUi.pair(g, mc.font, x + w / 2, y + (h - 8) / 2,
-                AtmosphereUi.fit(mc.font, label.get(), w - 60),
-                value == null ? null : value.get(),
-                isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM, AtmosphereUi.VALUE);
+        String shown = value == null ? null : value.get();
+        if (shown == null) {
+            AtmosphereUi.box(g, x, y + 2, w, h - 4, isHovered, active, false);
+            String text = AtmosphereUi.fit(mc.font, label.get(), w - 8);
+            g.drawString(mc.font, text, x + (w - mc.font.width(text)) / 2, y + (h - 8) / 2,
+                    AtmosphereUi.labelColor(this, isHovered), true);
+            return;
+        }
+        String boxed = "< " + shown + " >";
+        int bw = mc.font.width(boxed) + 8;
+        AtmosphereUi.box(g, x + w - bw, y + 2, bw, h - 4, isHovered, active, false);
+        g.drawString(mc.font, boxed, x + w - bw + 4, y + (h - 8) / 2, active ? AtmosphereUi.VALUE : AtmosphereUi.MUTED, true);
+        AtmosphereUi.label(g, mc.font, x, y + (h - 8) / 2, w - bw - 6, label.get(), AtmosphereUi.labelColor(this, isHovered));
     }
 
     @Override

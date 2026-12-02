@@ -11,7 +11,8 @@ in vec2 texCoord;
 out vec4 fragColor;
 
 void main() {
-    float depth = texelFetch(DepthSampler, ivec2(gl_FragCoord.xy) * 2, 0).r;
+    int scale = max(int(float(textureSize(DepthSampler, 0).y) / float(textureSize(MaskSampler, 0).y) + 0.5), 1);
+    float depth = texelFetch(DepthSampler, ivec2(gl_FragCoord.xy) * scale + (scale - 1) / 2, 0).r;
     vec2 ndc = texCoord * 2.0 - 1.0;
     vec4 clip = Reproject * (InverseTransform * vec4(ndc, depth * 2.0 - 1.0, 1.0));
     vec2 uv = clip.w > 0.0 ? clip.xy / clip.w * 0.5 + 0.5 : texCoord;

@@ -5,6 +5,8 @@ uniform sampler2D CloudSampler;
 uniform sampler2D NoiseSampler;
 uniform sampler2D HeightSampler;
 uniform sampler2D CoverSampler;
+uniform sampler2D TerrainSampler;
+uniform sampler2D SolidSampler;
 uniform float Cover;
 uniform mat4 InverseTransform;
 uniform vec4 Cloud;
@@ -22,6 +24,7 @@ uniform vec4 Occlusion;
 uniform mat4 ViewProjection;
 uniform vec4 SunShadow;
 uniform vec4 Style;
+uniform float Scale;
 
 in vec2 texCoord;
 
@@ -56,7 +59,9 @@ void main() {
     acrossY = InverseTransform[1] * (2.0 / float(frame.y));
     acrossZ = InverseTransform[2] * 2.0;
     corner = InverseTransform[0] * (1.0 / float(frame.x) - 1.0) + InverseTransform[1] * (1.0 / float(frame.y) - 1.0) - InverseTransform[2] + InverseTransform[3];
-    float depth = texelFetch(DepthSampler, ivec2(gl_FragCoord.xy) * 2, 0).r;
+    int scale = int(Scale);
+    ivec2 centre = ivec2(gl_FragCoord.xy) * scale + (scale - 1) / 2;
+    float depth = texelFetch(DepthSampler, centre, 0).r;
     vec4 world = InverseTransform * vec4(texCoord * 2.0 - 1.0, min(depth, 0.9999) * 2.0 - 1.0, 1.0);
     vec3 p = world.xyz / world.w;
     if (depth >= 1.0) {
@@ -77,7 +82,6 @@ void main() {
             return;
         }
     }
-    ivec2 centre = ivec2(gl_FragCoord.xy) * 2;
     float closeness = length(p);
     vec3 c = p;
     vec3 normal = vec3(0.0, 1.0, 0.0);
@@ -106,7 +110,7 @@ void main() {
     }
     float shade = 1.0;
     if (Cloud.w > 0.0) {
-        float fade = clamp((Sun.w - length(p)) / (Sun.w - Sun.z), 0.0, 1.0) * clamp((Cloud.z - p.y) * 0.125, 0.0, 1.0);
+        float fade = clamp((Sun.w - length(p)) / max(Sun.w - Sun.z, Sun.w * 0.25), 0.0, 1.0) * clamp((Cloud.z - p.y) * 0.125, 0.0, 1.0);
         if (fade > 0.0) {
             vec2 hit = p.xz + vec2(Sun.x, 0.0) * ((Cloud.z - p.y) / Sun.y);
             float cover = smoothstep(0.5 - Ray.w, 0.5 + Ray.w, texture(CloudSampler, (Cloud.xy + hit / CloudGrid.x) / CloudGrid.y).a);
@@ -217,6 +221,7 @@ void main() {
             vec4 clipStart = ViewProjection * vec4(start, 1.0);
             vec4 clipStep = ViewProjection * vec4(dir, 0.0);
             vec4 deep = vec4(InverseTransform[0][3], InverseTransform[1][3], InverseTransform[2][3], InverseTransform[3][3]);
+            bool onMob = texelFetch(SolidSampler, centre, 0).r < texelFetch(TerrainSampler, centre, 0).r;
             for (int i = 0; i < 12; i++) {
                 float s = 0.3 + 4.0 * (float(i) + jitter) / 12.0;
                 vec3 q = start + dir * s;
@@ -224,18 +229,23 @@ void main() {
                 if (clip.w < 0.05) break;
                 vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
                 if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
-                float d = texelFetch(DepthSampler, ivec2(uv * size), 0).r;
+                ivec2 tap = min(ivec2(uv * size), ivec2(size) - 1);
+                float d = texelFetch(DepthSampler, tap, 0).r;
                 if (d >= 1.0) continue;
+                float solid = texelFetch(SolidSampler, tap, 0).r;
+                bool mob = solid < texelFetch(TerrainSampler, tap, 0).r && d >= solid;
+                float thick = mob ? 2.0 : 1.0;
                 float nearer = 1.0 / (dot(deep, vec4(clip.xy / clip.w, min(d, 0.9999) * 2.0 - 1.0, 1.0)) * clip.w);
                 float far = length(q);
                 float behind = far * (1.0 - nearer);
                 float tol = 0.03 + far * 0.006;
-                if (behind <= tol || behind >= 1.0) continue;
+                if (behind <= tol || behind >= thick) continue;
                 vec3 body = q * nearer;
-                float w = smoothstep(tol, tol * 2.0, behind) * (1.0 - smoothstep(0.7, 1.0, behind)) * smoothstep(0.3, 0.6, length(body - snap));
+                float w = smoothstep(tol, tol * 2.0, behind) * (1.0 - smoothstep(thick * 0.7, thick, behind));
+                w *= mob && !onMob ? 1.0 - smoothstep(2.0, 4.3, s) : smoothstep(0.3, 0.6, length(body - snap));
                 vec2 edge = min(uv, 1.0 - uv);
                 w *= smoothstep(0.0, 0.06, min(edge.x, edge.y));
-                if (w > dark) {
+                if (w > dark && !mob) {
                     vec2 spot = Ground.xy + body.xz + GroundOrigin.xy;
                     float ground = max(max(columnTop(floor(spot + vec2(0.1, 0.1))), columnTop(floor(spot + vec2(-0.1, 0.1)))),
                             max(columnTop(floor(spot + vec2(0.1, -0.1))), columnTop(floor(spot + vec2(-0.1, -0.1)))));

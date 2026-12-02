@@ -41,13 +41,15 @@ public class AtmosphereScreen extends Screen {
     private static final int PAGE_CLOUD_DETAIL = 13;
 
     private static final String[] GROUP_NAMES = {"This biome", "Everywhere", "Tools"};
+    private static final int[] GROUP_LAST = {0, 5, 30};
+    private static boolean dockRight = true;
 
     private static final String[] PAGE_TITLES = {
             "Fog", "Sky & Time", "Rain & Water", "Grass & Trees", "Air",
             "Basics", "Fog", "Sun & Moon", "Haze", "Stars", "Comets", "Aurora",
             "Clouds", "Cloud Detail", "Weather", "Storms", "Light", "Air", "Plants", "Wind", "Wildlife", "Water", "Glow", "Nether", "End", "Style",
             "Rays & Flare", "Colour Grade", "Waves & Foam", "Underwater",
-            "Changed", "History", "Presets", "Copy To Biomes", "Reset Everything"
+            "All Changes", "Undo History", "Presets", "Copy To Biomes", "Reset Everything"
     };
 
     private static final String[] PAGE_HINTS = {
@@ -89,6 +91,7 @@ public class AtmosphereScreen extends Screen {
 
     private static final String[] COMET_PALETTES = {"Your Colour", "Warm", "Cool", "White", "Mixed"};
     private static final String[] BLADE_STYLES = {"Short Tufts", "Tall Meadow"};
+    private static final String[] SHADOW_RESOLUTIONS = {"Quarter", "Half", "Full"};
     private static final String[] WIND_FILTERS = {"Smoke & Dust", "Most Things", "Everything Dry"};
 
     private static final Class<?>[] SETTING_HOLDERS = {DynamicFogHandler.class, FxConfig.class, StoryCloudConfig.class};
@@ -102,7 +105,7 @@ public class AtmosphereScreen extends Screen {
              "FxConfig.debugOverlay", "FxConfig.spreadFxTicks"},
 
             {"DynamicFogHandler.defaultFogHex", "DynamicFogHandler.biomeTintStrength",
-             "DynamicFogHandler.skyFogBlendStrength", "DynamicFogHandler.fogColorVivid", "FxConfig.fogClarity",
+             "DynamicFogHandler.skyFogBlendStrength", "DynamicFogHandler.fogColorVivid", "FxConfig.fogClarity", "FxConfig.depthHaze",
              "DynamicFogHandler.fogStartMultiplier", "DynamicFogHandler.skyFogEnd",
              "DynamicFogHandler.fogDensity", "DynamicFogHandler.nearHazeStrength",
              "DynamicFogHandler.nightFogStartMul",
@@ -110,7 +113,7 @@ public class AtmosphereScreen extends Screen {
              "DynamicFogHandler.caveFogMinEnd", "DynamicFogHandler.chunkBorderFogSoftness",
              "DynamicFogHandler.fogTransitionSpeed", "DynamicFogHandler.distanceTransitionSpeed"},
 
-            {"FxConfig.vividSky", "FxConfig.vividSkyStrength", "FxConfig.sunBurst", "FxConfig.sunBurstStrength", "FxConfig.sunScale", "FxConfig.moonScale", "FxConfig.sunsetFogStrength", "FxConfig.sunsetWide",
+            {"FxConfig.vividSky", "FxConfig.vividSkySoft", "FxConfig.vividSkyStrength", "FxConfig.sunBurst", "FxConfig.sunBurstStrength", "FxConfig.sunScale", "FxConfig.moonScale", "FxConfig.sunsetFogStrength", "FxConfig.sunsetWide",
              "FxConfig.skyGlowEnabled", "FxConfig.sunGlowStrength", "FxConfig.moonGlowStrength"},
 
             {"DynamicFogHandler.hazeOverlayEnabled", "DynamicFogHandler.hazeOverlayStrength",
@@ -188,7 +191,7 @@ public class AtmosphereScreen extends Screen {
 
             {"FxConfig.bloomEnabled", "FxConfig.bloomStrength", "FxConfig.bloomThreshold",
              "FxConfig.bloomSpread", "FxConfig.ambientOcclusion", "FxConfig.ambientOcclusionStrength",
-             "FxConfig.sunShadows", "FxConfig.sunShadowStrength", "FxConfig.sunShadowSoftness", "FxConfig.shadowTintHex", "FxConfig.shadowTint",
+             "FxConfig.sunShadows", "FxConfig.sunShadowStrength", "FxConfig.sunShadowSoftness", "FxConfig.shadowResolution", "FxConfig.shadowTintHex", "FxConfig.shadowTint",
              "FxConfig.oreGlow", "FxConfig.oreGlowStrength", "FxConfig.stemPulse"},
 
             {"FxConfig.netherRays", "FxConfig.netherRaysStrength", "FxConfig.netherMist", "FxConfig.netherMistDensity",
@@ -226,10 +229,7 @@ public class AtmosphereScreen extends Screen {
             {"minecraft:end_rod", "Sparkles"},
     };
 
-    private static final int ROW_H = 22;
-    private static final int RAIL_W = 108;
-    private static final int GROUP_H = 14;
-    private static final int RAIL_PAD = 5;
+    private static final int ROW_H = 20;
 
     private static final AtmosphereSettings BIOME_DEFAULTS = new AtmosphereSettings();
 
@@ -291,7 +291,7 @@ public class AtmosphereScreen extends Screen {
     private static final String SMOOTH_STYLE = "*the Smooth art style";
     private static final String[][] DEPENDS = {
             {"Style", "Toon Outlines", "Outline Darkness", "Outline Thickness", "Outline Colour", "Block Edges", "Outline Reach"},
-            {"Sun & Moon", "Vivid Sky", "Vivid Sky Strength"},
+            {"Sun & Moon", "Vivid Sky", "Sky Colours", "Vivid Sky Strength"},
             {"Sun & Moon", "Sun Rays", "Sun Ray Brightness"},
             {"Sun & Moon", "Sun And Moon Glow", "Sun Glow", "Moon Glow"},
             {"Rays & Flare", "God Rays", "Ray Brightness", "Ray Length"},
@@ -391,18 +391,19 @@ public class AtmosphereScreen extends Screen {
     private int buildingPage;
     private String touched;
     private EditHistory.Snapshot committed;
-    private Button undoButton, redoButton;
+    private AbstractButton undoButton, redoButton;
     private int changedCount;
 
     private final boolean[] pageModified = new boolean[PAGE_TITLES.length];
-    private final int[] railY = new int[PAGE_TITLES.length];
-    private final int[] groupY = new int[GROUP_NAMES.length];
+    private final PeekFade peek = new PeekFade();
+    private final Map<AbstractWidget, String> tips = new IdentityHashMap<>();
 
-    private int panelX, panelY, panelW, panelH;
-    private int railX, railTop, railBottom, railRowH;
-    private int railScroll, railMaxScroll;
+    private static final int NAV_W = 96;
+    private static final int NAV_H = 11;
+    private int areaX, areaRight, navX, navTop, navBottom, navScroll;
     private int contentX, contentW, rowsTop, rowsBottom, rowsVisible;
-    private int footerTop;
+    private int statusY, searchY, linkY;
+    private AbstractButton dockLink;
 
     public AtmosphereScreen(ResourceLocation biomeId) {
         super(Component.literal("Atmosphere"));
@@ -437,28 +438,33 @@ public class AtmosphereScreen extends Screen {
             DynamicFogHandler.refreshBiomeColors();
         }
 
-        panelW = Math.min(width - 16, 464);
-        panelH = Math.min(height - 16, 404);
-        panelX = (width - panelW) / 2;
-        panelY = (height - panelH) / 2;
-
-        footerTop = panelY + panelH - 30;
-        railX = panelX + 5;
-        railTop = panelY + 30;
-        railBottom = footerTop - 6;
-        railRowH = Mth.clamp(
-                (railBottom - railTop - RAIL_PAD * 2 - GROUP_NAMES.length * GROUP_H) / PAGE_TITLES.length,
-                11, 18);
-
-        contentX = railX + RAIL_W + 6;
-        contentW = panelX + panelW - 14 - contentX;
-        rowsTop = panelY + 66;
-        rowsBottom = footerTop - 16;
+        int areaW = Math.min(width - 16, Mth.clamp(width * 54 / 100, 330, 470));
+        areaX = dockRight ? width - areaW - 10 : 10;
+        areaRight = areaX + areaW;
+        navX = areaX + 6;
+        navTop = 10;
+        navBottom = height - 26;
+        contentX = areaX + NAV_W + 16;
+        contentW = areaRight - contentX;
+        searchY = 7;
+        rowsTop = 46;
+        linkY = height - 22;
+        statusY = height - 46;
+        rowsBottom = statusY - 2;
         rowsVisible = Math.max(1, (rowsBottom - rowsTop) / ROW_H);
+        AtmosphereUi.changed = w -> {
+            RowInfo info = rowInfo.get(w);
+            return info != null && differs(info.now().get(), info.def());
+        };
+        AtmosphereUi.defaults = w -> {
+            RowInfo info = rowInfo.get(w);
+            return info == null ? null : info.def();
+        };
 
         if (searchBox == null) {
-            searchBox = new EditBox(font, 0, 0, 10, 16, Component.empty());
-            searchBox.setHint(Component.literal("Search every setting"));
+            searchBox = new EditBox(font, 0, 0, 10, 10, Component.empty());
+            searchBox.setHint(Component.literal("Search all settings"));
+            searchBox.setBordered(false);
             searchBox.setMaxLength(40);
             searchBox.setResponder(s -> needsRebuild = true);
         }
@@ -473,8 +479,8 @@ public class AtmosphereScreen extends Screen {
             biomeFilterBox.setMaxLength(48);
             biomeFilterBox.setResponder(s -> needsRebuild = true);
         }
-        searchBox.setPosition(contentX, panelY + 32);
-        searchBox.setWidth(contentW);
+        searchBox.setPosition(contentX + 6, searchY + 4);
+        searchBox.setWidth(contentW - 12);
 
         build();
     }
@@ -561,12 +567,12 @@ public class AtmosphereScreen extends Screen {
         if (undoButton != null) {
             EditHistory.Step next = EditHistory.UNDO.peekFirst();
             undoButton.active = next != null;
-            AtmosphereUi.tip(undoButton, next == null ? "Nothing to undo yet. Ctrl+Z" : "Undo " + next.label() + ". Ctrl+Z");
+            tip(undoButton, next == null ? "Nothing to undo yet. Ctrl+Z" : "Undo " + next.label() + ". Ctrl+Z");
         }
         if (redoButton != null) {
             EditHistory.Step next = EditHistory.REDO.peekFirst();
             redoButton.active = next != null;
-            AtmosphereUi.tip(redoButton, next == null ? "Nothing to redo. Ctrl+Y" : "Redo " + next.label() + ". Ctrl+Y");
+            tip(redoButton, next == null ? "Nothing to redo. Ctrl+Y" : "Redo " + next.label() + ". Ctrl+Y");
         }
     }
 
@@ -663,27 +669,28 @@ public class AtmosphereScreen extends Screen {
 
         addRenderableWidget(searchBox);
 
-        int railSpan = railBottom - railTop - RAIL_PAD * 2;
-        railMaxScroll = Math.max(0, PAGE_TITLES.length * railRowH + GROUP_NAMES.length * GROUP_H - railSpan);
-        railScroll = Mth.clamp(railScroll, 0, railMaxScroll);
-
-        int y = railTop + RAIL_PAD - railScroll;
-        int lastGroup = -1;
-        for (int page : RAIL_ORDER) {
-            if (PAGE_GROUP[page] != lastGroup) {
-                lastGroup = PAGE_GROUP[page];
-                groupY[lastGroup] = y;
-                y += GROUP_H;
+        tips.clear();
+        int group = PAGE_GROUP[currentPage];
+        dockLink = link(navX, linkY, dockRight ? "<< Move" : "Move >>", () -> {
+            dockRight = !dockRight;
+            init();
+        }, false);
+        tip(dockLink, "Move the menu to the other side of the screen.");
+        int count = 0;
+        for (int page : RAIL_ORDER) if (PAGE_GROUP[page] == group) count++;
+        int navHeight = GROUP_NAMES.length * 14 + count * NAV_H + 6;
+        navScroll = Mth.clamp(navScroll, 0, Math.max(0, navHeight - (navBottom - navTop)));
+        int navY = navTop - navScroll;
+        for (int g = 0; g < GROUP_NAMES.length; g++) {
+            if (navY >= navTop - 2 && navY + 11 <= navBottom) addRenderableWidget(new GroupHeading(g, navX, navY));
+            navY += 14;
+            if (g != group) continue;
+            for (int page : RAIL_ORDER) {
+                if (PAGE_GROUP[page] != g) continue;
+                if (navY >= navTop && navY + NAV_H <= navBottom) addRenderableWidget(new RailButton(page, navX + 6, navY));
+                navY += NAV_H;
             }
-            railY[page] = y;
-            if (y >= railTop && y + railRowH <= railBottom) {
-                    RailButton rail = new RailButton(page, railX, y);
-                AtmosphereUi.tip(rail, page < FIRST_TOOL_PAGE
-                        ? (pageModified[page] ? "Changed from default" : "All default here")
-                        : PAGE_TITLES[page]);
-                addRenderableWidget(rail);
-            }
-            y += railRowH;
+            navY += 6;
         }
 
         if (searching() || currentPage == PAGE_CHANGED) {
@@ -853,29 +860,35 @@ public class AtmosphereScreen extends Screen {
     }
 
     private void buildFooter() {
-        int x = panelX + 14;
-        int y = footerTop + 5;
-        int small = 46;
-        int cell = (panelW - 28 - small * 2 - 16) / 3;
-        undoButton = footer(x, y, small, "Undo", this::undo);
-        redoButton = footer(x + small + 4, y, small, "Redo", this::redo);
-        x += (small + 4) * 2;
-        footer(x, y, cell, confirmReset ? "Sure?" : resetLabel(), () -> {
+        int x = contentX;
+        undoButton = link(x, linkY, "Undo", this::undo, false);
+        x += undoButton.getWidth() + 4;
+        redoButton = link(x, linkY, "Redo", this::redo, false);
+        x += redoButton.getWidth() + 4;
+        AbstractButton reset = link(x, linkY, confirmReset ? "Sure?" : resetLabel(), () -> {
             touch(resetLabel());
             resetPage();
-        }).active = currentPage < FIRST_TOOL_PAGE;
-        AtmosphereUi.tip(footer(x + cell + 4, y, cell, confirmRevert ? "Sure?" : "Revert Session", () -> {
+        }, false);
+        reset.active = currentPage < FIRST_TOOL_PAGE;
+        tip(reset, "Put every setting on this page back to default.");
+        x += reset.getWidth() + 4;
+        tip(link(x, linkY, confirmRevert ? "Sure?" : "Revert", () -> {
             if (!confirmRevert) {
                 confirmRevert = true;
                 needsRebuild = true;
                 return;
             }
             confirmRevert = false;
-            touch("Revert Session");
+            touch("Revert");
             undoAll();
-        }), "Puts everything back to how it was when you opened this menu. Undo brings your changes back.");
-        footer(x + (cell + 4) * 2, y, cell, "Done", this::saveAndClose);
+        }, false), "Back to how it was when you opened this menu.");
+        AbstractButton done = link(0, linkY, "Done", this::saveAndClose, true);
+        done.setX(contentX + contentW - done.getWidth());
         refreshUndoButtons();
+    }
+
+    private void tip(AbstractWidget widget, String text) {
+        if (text != null && !text.isEmpty()) tips.put(widget, text);
     }
 
     private String resetLabel() {
@@ -884,21 +897,20 @@ public class AtmosphereScreen extends Screen {
         return "Reset";
     }
 
-    private Button footer(int x, int y, int w, String label, Runnable action) {
-        return addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
-                .bounds(x, y, w, 20).build());
+    private AbstractButton link(int x, int y, String label, Runnable action, boolean strong) {
+        return addRenderableWidget(new TextLink(x, y, label, action, strong));
     }
 
     private <T extends AbstractWidget> T addRow(T widget, String tip) {
         if (collecting) return widget;
-        AtmosphereUi.tip(widget, tip);
+        tip(widget, tip);
         rows.add(widget);
         addRenderableWidget(widget);
         return widget;
     }
 
     private static String resettable(String tip) {
-        return tip + " Right-click puts it back to default.";
+        return tip;
     }
 
     private void slider(String label, float value, float min, float max, int decimals,
@@ -1065,7 +1077,7 @@ public class AtmosphereScreen extends Screen {
                 "How close to you the fog begins.");
         bslider("Fog Ends At", working.fogEnd, 2f, 480f, 0, "",
                 v -> working.fogEnd = Math.max(v, working.fogStart + 1f),
-                "How far you can see. 120 and under are blocks, for caves. Above that it scales with your render distance: 480 is clear to the edge.");
+                "View distance. Up to 120 is blocks; above scales with render distance.");
         bslider("Fog Thickness", working.fogDensity, 0.2f, 5f, 2, "x",
                 v -> working.fogDensity = v, "Higher makes the fog heavier all round.");
         action(() -> "Fog Shape", () -> working.sphereFog ? "Round" : "Flat", () -> {
@@ -1146,17 +1158,17 @@ public class AtmosphereScreen extends Screen {
         action(() -> "Art Style", () -> FxConfig.pixelArt ? "Pixel" : "Smooth", () -> {
             FxConfig.pixelArt = !FxConfig.pixelArt;
             needsRebuild = true;
-        }, "Pixel draws light under water, dust puffs, raindrops on the screen and shadow edges as chunky pixel art that matches the blocks, and drops camera-like effects such as lens flare rings and underwater light shafts. Smooth keeps the soft, blended look.");
+        }, "Pixel: chunky effects that match the blocks. Smooth: soft and blended.");
         toggle("Toon Outlines", () -> FxConfig.toonOutlines, v -> FxConfig.toonOutlines = v,
                 "A dark line around mobs, players and the edges of the world, like a cartoon.");
         slider("Outline Darkness", (float) FxConfig.toonOutlineStrength, 0f, 1f, 0, "%",
                 v -> FxConfig.toonOutlineStrength = v, "How dark the lines are.");
         slider("Outline Thickness", (float) FxConfig.toonOutlineWidth, 0.5f, 3f, 1, "x",
-                v -> FxConfig.toonOutlineWidth = v, "How wide the lines are. Wider reads more like a comic, thinner more like a sketch.");
+                v -> FxConfig.toonOutlineWidth = v, "Line width.");
         color("Outline Colour", () -> FxConfig.toonOutlineHex, v -> FxConfig.toonOutlineHex = v, false, 0x000000,
-                "The ink colour. Black is classic; a dark brown or navy feels softer, like a storybook.");
+                "Ink colour. Brown or navy feels softer.");
         toggle("Block Edges", () -> FxConfig.toonOutlineBlocks, v -> FxConfig.toonOutlineBlocks = v,
-                "Also lines the corners where block faces meet, not just outer shapes. Tree crowns get busier ink inside; turn this off for cleaner leaves.");
+                "Also ink block corners. Off gives cleaner leaves.");
         slider("Outline Reach", (float) FxConfig.toonOutlineDistance, 16f, 160f, 0, " blocks",
                 v -> FxConfig.toonOutlineDistance = v, "How far away lines are still drawn. They fade out toward it.");
     }
@@ -1179,7 +1191,9 @@ public class AtmosphereScreen extends Screen {
 
     private void worldFog() {
         slider("Clear Air", (float) FxConfig.fogClarity, 0f, 1f, 0, "%", v -> FxConfig.fogClarity = v,
-                "Pushes daytime fog out to the edge of your render distance so far land stays crisp. Caves and rain keep their fog.");
+                "Pushes day fog to the edge. Caves, rain and tuned biomes keep theirs.");
+        slider("Depth Haze", (float) FxConfig.depthHaze, 0f, 1f, 0, "%", v -> FxConfig.depthHaze = v,
+                "Day fog starts close and fades on past your render distance, so far land goes pale and soft.");
         color("Default Fog Colour", () -> DynamicFogHandler.defaultFogHex,
                 v -> DynamicFogHandler.defaultFogHex = v, false, 0x88BFEA,
                 "Fog colour for biomes you have not tuned.");
@@ -1215,22 +1229,25 @@ public class AtmosphereScreen extends Screen {
 
     private void worldRays() {
         toggle("God Rays", () -> FxConfig.godRays, v -> FxConfig.godRays = v,
-                "Shafts of sunlight through gaps in clouds, trees and hills when you look toward the sun.");
+                "Sun shafts through clouds, trees and hills.");
         slider("Ray Brightness", (float) FxConfig.godRayStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.godRayStrength = v, "How bright the shafts are.");
         slider("Ray Length", (float) FxConfig.godRayLength, 0f, 1f, 0, "%",
                 v -> FxConfig.godRayLength = v, "How far from the sun the shafts reach across the screen.");
         toggle("Lens Flare", () -> FxConfig.lensFlare, v -> FxConfig.lensFlare = v,
-                "Soft coloured rings across the screen when you look near the sun. Smooth art style only: they are a camera look, not a Minecraft one.");
+                "Coloured rings near the sun. Smooth style only.");
         slider("Flare Brightness", (float) FxConfig.lensFlareStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.lensFlareStrength = v, "How bright the rings are.");
         toggle("Indoor Sunbeams", () -> FxConfig.indoorSunbeams, v -> FxConfig.indoorSunbeams = v,
-                "Soft shafts of sunlight through windows and cave holes, with glowing dust specks.");
+                "Sunbeams through windows and cave holes.");
     }
 
     private void worldSunMoon() {
         toggle("Vivid Sky", () -> FxConfig.vividSky, v -> FxConfig.vividSky = v,
-                "A bold sky that follows the sun: deep blue over a cyan horizon by day, magenta over orange at sunrise and sunset.");
+                "Bold sky colours that follow the sun.");
+        action(() -> "Sky Colours", () -> FxConfig.vividSkySoft ? "Soft" : "Vivid",
+                () -> FxConfig.vividSkySoft = !FxConfig.vividSkySoft,
+                "Vivid: cyan days, magenta sunsets. Soft: the biome's own sky by day, violet over peach at sunset.");
         slider("Vivid Sky Strength", (float) FxConfig.vividSkyStrength, 0f, 1f, 0, "%",
                 v -> FxConfig.vividSkyStrength = v, "How far the sky moves toward those colours from the biome's own.");
         toggle("Sun Rays", () -> FxConfig.sunBurst, v -> FxConfig.sunBurst = v,
@@ -1279,7 +1296,7 @@ public class AtmosphereScreen extends Screen {
         slider("Mist Height", (float) FxConfig.groundMistHeight, 2f, 40f, 0, " blocks",
                 v -> FxConfig.groundMistHeight = v, "How far above the valley floor the mist reaches.");
         toggle("Air Mist", () -> FxConfig.airMist, v -> FxConfig.airMist = v,
-                "Big soft pastel wisps of mist float in the open air around you and drift with the wind.");
+                "Pastel mist wisps drifting in the wind.");
         slider("Air Mist Amount", (float) FxConfig.airMistAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.airMistAmount = v, "How many mist wisps float around you.");
     }
@@ -1312,7 +1329,7 @@ public class AtmosphereScreen extends Screen {
         toggle("Pixel Star Sky", () -> FxConfig.starSky, v -> {
             FxConfig.starSky = v;
             starsDirty = true;
-        }, "Crisp twinkling stars in several sizes and colours, with a soft halo round the moon.");
+        }, "Pixel stars in many sizes and colours.");
         toggle("Milky Way", () -> FxConfig.milkyWay, v -> FxConfig.milkyWay = v,
                 "A soft band of dust and denser stars across the night sky. Needs Pixel Star Sky.");
     }
@@ -1348,14 +1365,14 @@ public class AtmosphereScreen extends Screen {
                 v -> FxConfig.cometShowerSize = Math.round(v),
                 "How many fall together, all radiating from the same point in the sky.");
         toggle("Shower Nights", () -> FxConfig.showerNights, v -> FxConfig.showerNights = v,
-                "Now and then a whole night turns into a meteor shower: many more shooting stars and frequent bursts. Everyone on a server gets the same nights.");
+                "Some nights become meteor showers.");
         slider("Shower Night Chance", (float) FxConfig.showerNightChance, 0f, 1f, 0, "%",
                 v -> FxConfig.showerNightChance = v, "How many nights become shower nights.");
     }
 
     private void worldAurora() {
         toggle("Northern Lights", () -> FxConfig.auroraEnabled, v -> FxConfig.auroraEnabled = v,
-                "Curtains of light over cold biomes on clear nights. The colder it is, the higher they climb.");
+                "Northern lights over cold biomes on clear nights.");
         slider("Aurora Brightness", (float) FxConfig.auroraBrightness, 0f, 2f, 2, "x",
                 v -> FxConfig.auroraBrightness = v, "How brightly the curtains glow.");
         slider("Aurora Nights", (float) FxConfig.auroraFrequency, 0.25f, 4f, 2, "x",
@@ -1411,7 +1428,7 @@ public class AtmosphereScreen extends Screen {
         toggle("Shaded Sides", () -> StoryCloudConfig.shading, v -> StoryCloudConfig.shading = v,
                 "Darkens the sides so clouds look solid.");
         toggle("Cloud Lighting", () -> StoryCloudConfig.lighting, v -> StoryCloudConfig.lighting = v,
-                "Soft clouds: darker cores and bright feathered edges underneath, sunlit sides, warm glow at sunrise and sunset.");
+                "Shaded clouds with sunlit sides.");
         color("Cloud Colour", () -> StoryCloudConfig.tintHex, v -> StoryCloudConfig.tintHex = v, true, 0xFFFFFF,
                 "Paint the clouds a colour of your own.");
         slider("Cloud Colour Strength", (float) StoryCloudConfig.tintStrength, 0f, 1f, 0, "%",
@@ -1429,7 +1446,7 @@ public class AtmosphereScreen extends Screen {
         slider("Ragged Edges", (float) StoryCloudConfig.detail, 0f, 0.9f, 0, "%",
                 v -> StoryCloudConfig.detail = v, "Breaks up straight cloud edges.");
         toggle("Pastel Clouds", () -> StoryCloudConfig.pastel, v -> StoryCloudConfig.pastel = v,
-                "Soft see-through cartoon clouds that take on the sky's colour. Overrides Cloud Lighting.");
+                "See-through cartoon clouds tinted by the sky.");
         slider("Soft Edges", (float) StoryCloudConfig.softEdges, 0f, 3f, 2, "x",
                 v -> StoryCloudConfig.softEdges = v, "Blurs cloud outlines into the sky. 0 keeps them sharp.");
     }
@@ -1458,7 +1475,7 @@ public class AtmosphereScreen extends Screen {
         slider("Rainbow Brightness", (float) FxConfig.rainbowBrightness, 0f, 2f, 2, "x",
                 v -> FxConfig.rainbowBrightness = v, "How vivid the bow is.");
         toggle("Lightning Flash", () -> FxConfig.lightningFlash, v -> FxConfig.lightningFlash = v,
-                "Strikes flicker the sky, clouds and daylight, brightest toward the bolt. Respects Hide Lightning Flashes.");
+                "Lightning lights up the sky and clouds.");
         slider("Flash Strength", (float) FxConfig.lightningFlashStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.lightningFlashStrength = v, "How bright each flicker is.");
         toggle("Puddles", () -> FxConfig.puddles, v -> FxConfig.puddles = v,
@@ -1471,7 +1488,7 @@ public class AtmosphereScreen extends Screen {
 
     private void worldStorms() {
         toggle("Custom Rain", () -> FxConfig.stormRain, v -> FxConfig.stormRain = v,
-                "Angled rain streaks that stop at roofs, drip through leaves and splash where they land. Replaces the vanilla rain sheets.");
+                "Rain that stops at roofs and splashes. Replaces vanilla rain.");
         slider("Rain Amount", (float) FxConfig.stormRainAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.stormRainAmount = v, "How heavy the rain falls.");
         toggle("Raindrops On Screen", () -> FxConfig.lensDrops, v -> FxConfig.lensDrops = v,
@@ -1479,29 +1496,29 @@ public class AtmosphereScreen extends Screen {
         slider("Screen Drop Amount", (float) FxConfig.lensDropsAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.lensDropsAmount = v, "How many drops land on the screen.");
         toggle("Storm Sky", () -> FxConfig.stormClouds, v -> FxConfig.stormClouds = v,
-                "A dark rolling cloud deck slides in with the rain, lit from inside by lightning, with flickers and far rumbles in thunderstorms.");
+                "Dark storm clouds roll in with the rain.");
         slider("Storm Sky Strength", (float) FxConfig.stormCloudsStrength, 0f, 1f, 0, "%",
                 v -> FxConfig.stormCloudsStrength = v, "How solid the storm clouds are.");
         toggle("Bright Bolts", () -> FxConfig.stormBolts, v -> FxConfig.stormBolts = v,
                 "Lightning draws as a glowing white bolt with forks that pulses with each flash.");
         toggle("Wet Surfaces", () -> FxConfig.wetSurfaces, v -> FxConfig.wetSurfaces = v,
-                "Rain darkens open ground and walls and gives floors a soft sheen, drying out a few minutes after.");
+                "Rain darkens and shines the ground, then dries.");
         slider("Wetness", (float) FxConfig.wetSurfacesStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.wetSurfacesStrength = v, "How dark and shiny wet surfaces get.");
         toggle("Storm Wind", () -> FxConfig.stormWind, v -> FxConfig.stormWind = v,
                 "Thunderstorms blow harder: steeper rain and more leaves tumbling past.");
         toggle("Blizzard", () -> FxConfig.blizzard, v -> FxConfig.blizzard = v,
-                "Thunderstorms in snowy biomes turn into a whiteout: dense flakes driven sideways, pale fog and a quiet howl.");
+                "Snowy thunderstorms become whiteouts.");
         slider("Blizzard Strength", (float) FxConfig.blizzardStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.blizzardStrength = v, "How thick the flakes and the whiteout get.");
         toggle("Frost", () -> FxConfig.screenFrost, v -> FxConfig.screenFrost = v,
-                "Ice crystals creep in from the screen corners as you freeze in powder snow, and lightly in a blizzard.");
+                "Frost on the screen when you freeze.");
         toggle("Sandstorm", () -> FxConfig.sandstorm, v -> FxConfig.sandstorm = v,
-                "Rain over deserts and other dry, warm biomes becomes a sandstorm: beige fog, streams of sand and drifting dust.");
+                "Rain over deserts becomes a sandstorm.");
         slider("Sandstorm Strength", (float) FxConfig.sandstormStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.sandstormStrength = v, "How thick the sand and the fog get.");
         toggle("Distant Storms", () -> FxConfig.stormRange, v -> FxConfig.stormRange = v,
-                "Heavy rain, sandstorms and blizzards also fill the middle and far distance with larger, softer particles and drifting cards.");
+                "Storms also fill the far distance.");
     }
 
     private void worldGrade() {
@@ -1510,7 +1527,7 @@ public class AtmosphereScreen extends Screen {
         slider("Saturation", (float) FxConfig.gradeSaturation, 0f, 2f, 2, "x",
                 v -> FxConfig.gradeSaturation = v, "How colourful everything is. 1 leaves it alone.");
         slider("Vibrance", (float) FxConfig.gradeVibrance, 0f, 1f, 0, "%",
-                v -> FxConfig.gradeVibrance = v, "Lifts dull colours and leaves already vivid ones alone, so the world feels lively without turning neon.");
+                v -> FxConfig.gradeVibrance = v, "Lifts dull colours, leaves vivid ones alone.");
         slider("Soft Contrast", (float) FxConfig.gradeContrast, 0f, 1f, 0, "%",
                 v -> FxConfig.gradeContrast = v, "Deepens shadows and lifts highlights a little.");
         slider("Warmth", (float) FxConfig.gradeWarmth, -1f, 1f, 2, "",
@@ -1522,7 +1539,7 @@ public class AtmosphereScreen extends Screen {
         slider("Darkness Vignette", (float) FxConfig.gradeDimVignette, 0f, 1f, 0, "%",
                 v -> FxConfig.gradeDimVignette = v, "Extra vignette while you stand in the dark. A torch nearby clears it.");
         slider("Darkness Colour Loss", (float) FxConfig.gradeDimFade, 0f, 1f, 0, "%",
-                v -> FxConfig.gradeDimFade = v, "The whole picture greys while you stand in the dark. A torch nearby brings colour back.");
+                v -> FxConfig.gradeDimFade = v, "Colour fades in the dark.");
     }
 
     private void worldLight() {
@@ -1533,7 +1550,7 @@ public class AtmosphereScreen extends Screen {
         slider("Torchlight Strength", (float) FxConfig.blockLightStrength, 0f, 1f, 0, "%",
                 v -> FxConfig.blockLightStrength = v, "How much of that colour shows.");
         toggle("Torch Flicker", () -> FxConfig.torchFlicker, v -> FxConfig.torchFlicker = v,
-                "Light around torches, lanterns, campfires and candles softly wavers, each flame on its own rhythm. Needs Embeddium.");
+                "Flame light wavers. Needs Embeddium.");
         color("Moonlight Colour", () -> FxConfig.skyLightNightHex, v -> FxConfig.skyLightNightHex = v, false, 0x7A7AFF,
                 "The colour of light from the night sky.");
         slider("Moonlight Strength", (float) FxConfig.skyLightStrength, 0f, 1f, 0, "%",
@@ -1558,7 +1575,7 @@ public class AtmosphereScreen extends Screen {
         slider("Wind", (float) FxConfig.windStrength, 0f, 4f, 2, "x",
                 v -> FxConfig.windStrength = v, "How hard the specks get blown sideways.");
         toggle("Heat Haze", () -> FxConfig.heatHaze, v -> FxConfig.heatHaze = v,
-                "Deserts shimmer in the distance on clear days, the air above lava wavers, the Nether does both.");
+                "Shimmer over deserts and lava.");
         slider("Haze Strength", (float) FxConfig.heatHazeStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.heatHazeStrength = v, "How far the shimmer bends the view.");
         toggle("Cold Air", () -> FxConfig.coldAir, v -> FxConfig.coldAir = v,
@@ -1570,30 +1587,30 @@ public class AtmosphereScreen extends Screen {
         toggle("Crystal Sparkle", () -> FxConfig.caveSparkle, v -> FxConfig.caveSparkle = v,
                 "Amethyst glints in the dark and sculk breathes out faint teal motes.");
         toggle("Cave Drips", () -> FxConfig.caveDrips, v -> FxConfig.caveDrips = v,
-                "Damp cave ceilings under water and in lush and dripstone caves slowly bead up small drops that fall and ring the water below.");
+                "Drops fall from damp cave ceilings.");
         slider("Cave Particle Amount", (float) FxConfig.caveDustAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.caveDustAmount = v, "How much dust and sparkle there is.");
         toggle("Lava Life", () -> FxConfig.lavaLife, v -> FxConfig.lavaLife = v,
-                "Open lava throws embers and ash, pops and spits, and steams where it meets water.");
+                "Lava throws embers and steams in water.");
         slider("Lava Life Amount", (float) FxConfig.lavaLifeAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.lavaLifeAmount = v, "How busy the lava is.");
         toggle("Deep Dark Haze", () -> FxConfig.deepDarkHaze, v -> FxConfig.deepDarkHaze = v,
-                "The deep dark and the air round sculk fill with a cold dark-teal haze and slow teal motes, and it pulses when a sensor or shrieker goes off nearby.");
+                "Teal haze in the deep dark that pulses with sculk.");
     }
 
     private void worldPlants() {
         toggle("Ground Litter", () -> FxConfig.groundLitter, v -> FxConfig.groundLitter = v,
-                "Twigs and fallen leaves under trees, pebbles, petals, clover and tiny flowers in the open.");
+                "Twigs, leaves, pebbles and petals on the ground.");
         slider("Litter Amount", (float) FxConfig.groundLitterAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.groundLitterAmount = v, "How much lies on the ground.");
         toggle("Falling Leaves", () -> FxConfig.fallingLeaves, v -> FxConfig.fallingLeaves = v,
-                "Leaves drift down from trees, tumble in the wind and settle on the ground or float on water.");
+                "Leaves fall from trees and settle.");
         slider("Leaf Amount", (float) FxConfig.fallingLeavesAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.fallingLeavesAmount = v, "How many leaves fall.");
         toggle("Litter Sounds", () -> FxConfig.litterSounds, v -> FxConfig.litterSounds = v,
-                "Sticks, pebbles and leaves give a very faint rustle or clack when something moves them.");
+                "Faint sounds when litter is moved.");
         toggle("Grass Blades", () -> FxConfig.grassBlades, v -> FxConfig.grassBlades = v,
-                "Thin grass blades on grass blocks near you that sway in the wind and bend as you walk through them.");
+                "Grass blades that sway and bend as you walk.");
         slider("Blade Density", (float) FxConfig.grassBladesDensity, 0f, 1f, 0, "%",
                 v -> FxConfig.grassBladesDensity = v, "How many blades grow on each grass block.");
         action(() -> "Blade Style", () -> BLADE_STYLES[Mth.clamp(FxConfig.grassBladesStyle, 0, 1)],
@@ -1602,7 +1619,7 @@ public class AtmosphereScreen extends Screen {
                     needsRebuild = true;
                 }, "Short tufts, or tall swaying meadow ribbons.");
         toggle("Wind Sway", () -> FxConfig.windSway, v -> FxConfig.windSway = v,
-                "Grass, flowers, crops and leaves move with the wind, harder in storms. Needs Embeddium.");
+                "Plants move with the wind. Needs Embeddium.");
         slider("Sway Strength", (float) FxConfig.windSwayStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.windSwayStrength = v, "How far plants bend in the wind.");
         toggle("Recolour Blocks", () -> DynamicFogHandler.biomeColorsEnabled, v -> {
@@ -1624,12 +1641,12 @@ public class AtmosphereScreen extends Screen {
         slider("Patchy Greens", (float) DynamicFogHandler.vegVariation, 0f, 1f, 0, "%", v -> {
             DynamicFogHandler.vegVariation = v;
             vegDirty = true;
-        }, "Grass and leaves drift between sunny and deep green patches across the land, like real meadows.");
+        }, "Sunny and deep green patches across the land.");
     }
 
     private void worldWind() {
         toggle("Living Wind", () -> FxConfig.livingWind, v -> FxConfig.livingWind = v,
-                "Calm, breezy and windy days, gust clusters and harder wind in storms. Plants, leaves, litter and rain all follow it.");
+                "Calm and windy days with gusts. Everything follows it.");
         toggle("Storm Front", () -> FxConfig.windFront, v -> FxConfig.windFront = v,
                 "In single player the wind builds before rain arrives.");
         toggle("Altitude", () -> FxConfig.windAltitude, v -> FxConfig.windAltitude = v,
@@ -1637,7 +1654,7 @@ public class AtmosphereScreen extends Screen {
         toggle("Shelter", () -> FxConfig.windShelter, v -> FxConfig.windShelter = v,
                 "Less wind indoors, in caves and behind walls.");
         toggle("Particle Wind", () -> FxConfig.windParticles, v -> FxConfig.windParticles = v,
-                "Smoke, dust, ash and spores get carried along by the wind. Water and shelter stop it.");
+                "Wind carries smoke, dust and spores.");
         slider("Particle Push", (float) FxConfig.windParticleStrength, 0f, 3f, 2, "x",
                 v -> FxConfig.windParticleStrength = v, "How far the wind carries them.");
         action(() -> "Particle Filter", () -> WIND_FILTERS[Mth.clamp(FxConfig.windParticleFilter, 0, 2)],
@@ -1663,11 +1680,11 @@ public class AtmosphereScreen extends Screen {
         slider("Butterfly Amount", (float) FxConfig.butterfliesAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.butterfliesAmount = v, "How many butterflies visit the flowers.");
         toggle("Birds", () -> FxConfig.birds, v -> FxConfig.birds = v,
-                "Flocks of birds cross the sky by day, and songbirds burst out of trees as you walk past.");
+                "Bird flocks by day, songbirds in trees.");
         slider("Bird Amount", (float) FxConfig.birdsAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.birdsAmount = v, "How often flocks fly over and birds leave the trees.");
         toggle("Bat Swarms", () -> FxConfig.batSwarm, v -> FxConfig.batSwarm = v,
-                "Now and then at dusk a cave mouth near you pours out a swarm of bats that scatter into the sky.");
+                "Bat swarms leave caves at dusk.");
         toggle("Fireflies", () -> FxConfig.fireflies, v -> FxConfig.fireflies = v,
                 "Blinking fireflies drift over grass on warm, clear nights.");
         slider("Firefly Amount", (float) FxConfig.firefliesAmount, 0f, 3f, 2, "x",
@@ -1675,28 +1692,28 @@ public class AtmosphereScreen extends Screen {
         toggle("Breath Clouds", () -> FxConfig.breathPuffs, v -> FxConfig.breathPuffs = v,
                 "You and other creatures puff little clouds of breath in cold places.");
         toggle("Footstep Puffs", () -> FxConfig.footstepPuffs, v -> FxConfig.footstepPuffs = v,
-                "Steps kick up dust on sand and dirt, powder on snow and splashes in shallow water.");
+                "Steps kick up dust, snow and splashes.");
         slider("Footstep Amount", (float) FxConfig.footstepPuffsAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.footstepPuffsAmount = v, "How much each step kicks up.");
         toggle("Tumbleweeds", () -> FxConfig.tumbleweeds, v -> FxConfig.tumbleweeds = v,
-                "Tumbleweeds roll across deserts, badlands and savannas, and by the dozen in sandstorms.");
+                "Tumbleweeds in dry biomes.");
     }
 
     private void worldWaves() {
         toggle("Water Wake", () -> FxConfig.waterWake, v -> FxConfig.waterWake = v,
-                "Boats, swimmers and mobs push real waves across the water, in a V behind a moving boat.");
+                "Boats and swimmers leave waves.");
         slider("Water Wake Strength", (float) FxConfig.waterWakeStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.waterWakeStrength = v, "How bright the wake foam is.");
         toggle("Water Ripples", () -> FxConfig.ripples, v -> FxConfig.ripples = v,
-                "Pixel rings spread across the water where rain and leaves land, and things that fall in splash with spray.");
+                "Rings and splashes where things hit water.");
         slider("Ripple Amount", (float) FxConfig.ripplesAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.ripplesAmount = v, "How many ripples appear.");
         toggle("Rain Rings", () -> FxConfig.rainRings, v -> FxConfig.rainRings = v,
-                "Small pixel rings pop up where raindrops land, across all the water you can see. Needs Embeddium.");
+                "Rain rings on water. Needs Embeddium.");
         slider("Rain Ring Amount", (float) FxConfig.rainRingsAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.rainRingsAmount = v, "How many rain rings appear.");
         toggle("Waterfall Foam", () -> FxConfig.waterfallFoam, v -> FxConfig.waterfallFoam = v,
-                "Waterfalls churn white foam where they land on water or ground, throwing spray and drifting soft mist.");
+                "Foam and mist where waterfalls land.");
         slider("Waterfall Foam Amount", (float) FxConfig.waterfallFoamAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.waterfallFoamAmount = v, "How much spray, mist and foam streaking waterfalls make.");
         toggle("Shore Foam", () -> FxConfig.shoreFoam, v -> FxConfig.shoreFoam = v,
@@ -1704,20 +1721,20 @@ public class AtmosphereScreen extends Screen {
         slider("Shore Foam Strength", (float) FxConfig.shoreFoamStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.shoreFoamStrength = v, "How strong the foam and shallow tint are.");
         toggle("River Currents", () -> FxConfig.riverFoam, v -> FxConfig.riverFoam = v,
-                "Faint white foam streaks drift along rivers and flowing water, following the current.");
+                "Foam streaks along flowing water.");
     }
 
     private void worldUnderwater() {
         toggle("Underwater Light Beams", () -> FxConfig.waterRays, v -> FxConfig.waterRays = v,
-                "Swaying shafts of sunlight slant down through the water when you swim in daylight. Smooth art style only.");
+                "Light shafts under water. Smooth style only.");
         slider("Beam Brightness", (float) FxConfig.waterRaysStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.waterRaysStrength = v, "How bright the underwater beams are.");
         toggle("Caustics", () -> FxConfig.caustics, v -> FxConfig.caustics = v,
-                "Rippling sunlight patterns dance on the seabed, and fine motes drift in the water around you.");
+                "Sunlight patterns on the seabed.");
         slider("Caustics Brightness", (float) FxConfig.causticsStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.causticsStrength = v, "How bright the seabed light patterns are.");
         toggle("Underwater Bubbles", () -> FxConfig.underwaterBubbles, v -> FxConfig.underwaterBubbles = v,
-                "Streams of bubbles rise from the seabed, thickest round kelp, seagrass, magma and soul sand, wobbling as they climb and popping at the surface.");
+                "Bubbles rise from the seabed.");
         slider("Bubble Amount", (float) FxConfig.underwaterBubblesAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.underwaterBubblesAmount = v, "How many bubble streams there are.");
         toggle("Deep Water", () -> FxConfig.deepWater, v -> FxConfig.deepWater = v,
@@ -1725,11 +1742,11 @@ public class AtmosphereScreen extends Screen {
         slider("Deep Water Darkness", (float) FxConfig.deepWaterDarkness, 0f, 1.5f, 2, "x",
                 v -> FxConfig.deepWaterDarkness = v, "How dark the deep water gets.");
         toggle("Marine Snow", () -> FxConfig.marineSnow, v -> FxConfig.marineSnow = v,
-                "Slow pale specks sink through the water around you, more of them the deeper you go.");
+                "Pale specks sink in deep water.");
         slider("Marine Snow Amount", (float) FxConfig.marineSnowAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.marineSnowAmount = v, "How many specks sink around you.");
         toggle("Deep Sounds", () -> FxConfig.deepSounds, v -> FxConfig.deepSounds = v,
-                "Every minute or two a low distant groan when you are more than 20 blocks under water.");
+                "Low groans deep under water.");
         slider("Deep Sounds Volume", (float) FxConfig.deepSoundsVolume, 0f, 2f, 2, "x",
                 v -> FxConfig.deepSoundsVolume = v, "How loud the deep groans are.");
     }
@@ -1740,11 +1757,11 @@ public class AtmosphereScreen extends Screen {
         slider("Reflection Strength", (float) FxConfig.skyReflectionStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.skyReflectionStrength = v, "How much sky colour the water takes on.");
         toggle("Water Reflections", () -> FxConfig.waterReflections, v -> FxConfig.waterReflections = v,
-                "Calm water mirrors the trees, hills and sky around it. Skipped while a shader pack runs.");
+                "Calm water mirrors the world.");
         slider("Mirror Strength", (float) FxConfig.waterReflectionStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.waterReflectionStrength = v, "How clear the reflections are.");
         toggle("Water Sparkles", () -> FxConfig.waterSparkles, v -> FxConfig.waterSparkles = v,
-                "Pixel sparkles twinkle on moonlit water at night, thickest on the path toward the moon.");
+                "Moonlit sparkles on water.");
         slider("Sparkle Amount", (float) FxConfig.waterSparklesAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.waterSparklesAmount = v, "How many sparkles dance on the water.");
         toggle("Jumping Fish", () -> FxConfig.fishJumps, v -> FxConfig.fishJumps = v,
@@ -1752,7 +1769,7 @@ public class AtmosphereScreen extends Screen {
         slider("Fish Amount", (float) FxConfig.fishJumpsAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.fishJumpsAmount = v, "How often fish jump.");
         toggle("Dripping Wet", () -> FxConfig.wetPlayer, v -> FxConfig.wetPlayer = v,
-                "After climbing out of water you drip for a few seconds: drops run down the screen, and fall off your body in third person.");
+                "You drip for a while after swimming.");
         slider("Water Richness", (float) DynamicFogHandler.waterSaturation, 0f, 2f, 2, "x", v -> {
             DynamicFogHandler.waterSaturation = v;
             vegDirty = true;
@@ -1765,42 +1782,45 @@ public class AtmosphereScreen extends Screen {
 
     private void worldGlow() {
         toggle("Glow", () -> FxConfig.bloomEnabled, v -> FxConfig.bloomEnabled = v,
-                "Bright things bleed soft light over everything around them. Skipped while a shader pack runs.");
+                "Bright things glow softly.");
         slider("Glow Strength", (float) FxConfig.bloomStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.bloomStrength = v, "How much light spills out.");
         slider("Glow Threshold", (float) FxConfig.bloomThreshold, 0f, 1f, 0, "%",
-                v -> FxConfig.bloomThreshold = v, "How bright something must be before it glows. Lower and the sky and snow join in.");
+                v -> FxConfig.bloomThreshold = v, "How bright something must be to glow.");
         slider("Glow Spread", (float) FxConfig.bloomSpread, 0f, 0.9f, 0, "%",
                 v -> FxConfig.bloomSpread = v, "Tight halos at the low end, a wide dreamy haze at the high end.");
         toggle("Ambient Occlusion", () -> FxConfig.ambientOcclusion, v -> FxConfig.ambientOcclusion = v,
-                "Soft shade in corners, under overhangs and where things touch the ground. Skipped while a shader pack runs.");
+                "Soft shade in corners and under overhangs.");
         slider("Occlusion Strength", (float) FxConfig.ambientOcclusionStrength, 0f, 1.5f, 2, "x",
                 v -> FxConfig.ambientOcclusionStrength = v, "How dark the shade gets.");
         toggle("Sun Shadows", () -> FxConfig.sunShadows, v -> FxConfig.sunShadows = v,
-                "Trees, walls and mobs near you cast soft shadows away from the sun. Skipped while a shader pack runs.");
+                "Nearby things cast shadows from the sun.");
         slider("Shadow Strength", (float) FxConfig.sunShadowStrength, 0f, 1.5f, 2, "x",
                 v -> FxConfig.sunShadowStrength = v, "How dark the shadows get.");
         slider("Shadow Softness", (float) FxConfig.sunShadowSoftness, 0f, 1f, 0, "%",
-                v -> FxConfig.sunShadowSoftness = v, "Low gives crisp shadow edges, high gives soft blurry ones. Smooth art style only; Pixel always uses hard steps.");
+                v -> FxConfig.sunShadowSoftness = v, "Shadow edge blur. Smooth style only.");
+        action(() -> "Shadow Resolution", () -> SHADOW_RESOLUTIONS[Mth.clamp(FxConfig.shadowResolution, 0, 2)],
+                () -> FxConfig.shadowResolution = (FxConfig.shadowResolution + 1) % SHADOW_RESOLUTIONS.length,
+                "How sharp shadows, shade, mist and puddles are. Full is sharpest and costs the most.");
         color("Shadow Colour", () -> FxConfig.shadowTintHex, v -> FxConfig.shadowTintHex = v, false, 0x5A6CB8,
-                "The colour that sun shadows, cloud shadows and corner shade lean toward. Cool blue reads as a bright sunny day, purple as dusk.");
+                "Colour shadows lean toward.");
         slider("Shadow Colour Strength", (float) FxConfig.shadowTint, 0f, 1f, 0, "%",
                 v -> FxConfig.shadowTint = v, "How much shadows take that colour. 0 keeps them plain grey.");
         toggle("Ore Glow", () -> FxConfig.oreGlow, v -> {
             FxConfig.oreGlow = v;
             GlowTag.refresh();
-        }, "Coloured ore specks glow softly in the dark and barely show in daylight. Needs Embeddium.");
+        }, "Ores glow in the dark. Needs Embeddium.");
         slider("Ore Glow Strength", (float) FxConfig.oreGlowStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.oreGlowStrength = v, "How brightly ore specks glow.");
         toggle("Stem Pulse", () -> FxConfig.stemPulse, v -> {
             FxConfig.stemPulse = v;
             GlowTag.refresh();
-        }, "Veins on crimson and warped stems, wart blocks and shroomlight pulse slowly like breathing. Needs Embeddium.");
+        }, "Nether stems pulse slowly. Needs Embeddium.");
     }
 
     private void worldNether() {
         toggle("Light Shafts", () -> FxConfig.netherRays, v -> FxConfig.netherRays = v,
-                "Soft pixel light streaks hang far off in the Nether haze, tinted by the biome. Nothing near you.");
+                "Distant light streaks in the Nether haze.");
         slider("Shaft Strength", (float) FxConfig.netherRaysStrength, 0f, 2f, 2, "x",
                 v -> FxConfig.netherRaysStrength = v, "How bright the light shafts are.");
         toggle("Lava Mist", () -> FxConfig.netherMist, v -> FxConfig.netherMist = v,
@@ -1812,48 +1832,48 @@ public class AtmosphereScreen extends Screen {
         slider("Ember Amount", (float) FxConfig.netherDustAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.netherDustAmount = v, "How many embers and ash flakes fill the air.");
         toggle("Nether Storms", () -> FxConfig.netherStorms, v -> FxConfig.netherStorms = v,
-                "Now and then a fire-dust storm sweeps through: thick fog, wind-driven ash and dust across the whole landscape, gust surges and a howling wind.");
+                "Ash storms now and then.");
         slider("Storm Frequency", (float) FxConfig.netherStormRate, 0f, 3f, 2, "x",
                 v -> FxConfig.netherStormRate = v, "How often storms come. 0 means never.");
         toggle("Lava Surface", () -> FxConfig.lavaCrust, v -> FxConfig.lavaCrust = v,
-                "The lava surface becomes a bright, flat mosaic of glowing texels with sparkling glints. Off keeps the vanilla lava texture.");
+                "Glowing pixel lava surface.");
         slider("Surface Amount", (float) FxConfig.lavaCrustAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.lavaCrustAmount = v, "How strongly the glowing mosaic covers the lava.");
         slider("Storm Strength", (float) FxConfig.netherStormStrength, 0.3f, 2f, 2, "x",
                 v -> FxConfig.netherStormStrength = v, "How close the storm fog closes in and how much dust the wind carries.");
         toggle("Lava Particles", () -> FxConfig.lavaParticles, v -> FxConfig.lavaParticles = v,
-                "Hand-drawn pixel pops, splats, glowing orbs, ripples and smoke wisps replace the vanilla lava particles.");
+                "Pixel-art lava particles.");
         slider("Lava Particle Amount", (float) FxConfig.lavaParticlesAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.lavaParticlesAmount = v, "How busy the lava surface is. Big lava lakes erupt far more than small pools.");
         toggle("Lava Eruptions", () -> FxConfig.lavaEruptions, v -> FxConfig.lavaEruptions = v,
-                "Now and then a lava pool near you bursts and throws glowing blobs that arc, trail embers and splat back.");
+                "Lava pools burst now and then.");
         toggle("Nether Portals", () -> FxConfig.netherPortalFx, v -> FxConfig.netherPortalFx = v,
-                "Lit Nether portals glow violet and swirl like a pixel whirlpool, with motes spiralling in. Lighting one flashes and bursts, breaking one sheds falling shards. Vanilla portal specks next to them are replaced.");
+                "Swirling glowing Nether portals.");
     }
 
     private void worldEnd() {
         toggle("End Sky", () -> FxConfig.endSky, v -> FxConfig.endSky = v,
-                "A drifting violet nebula full of twinkling stars replaces the flat End sky, and the End's fog takes on its colour.");
+                "Violet nebula End sky.");
         toggle("End Dust", () -> FxConfig.endDust, v -> FxConfig.endDust = v,
                 "Glowing motes drift and sparkle in the air of the End.");
         slider("Dust Amount", (float) FxConfig.endDustAmount, 0f, 3f, 2, "x",
                 v -> FxConfig.endDustAmount = v, "How many glowing motes fill the air.");
         toggle("End Mist", () -> FxConfig.endMist, v -> FxConfig.endMist = v,
-                "Pale lavender mist drifts over the End islands and a deep purple haze fills the void below them.");
+                "Lavender mist over End islands.");
         slider("Mist Amount", (float) FxConfig.endMistAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.endMistAmount = v, "How thick the End mist and void haze are.");
         toggle("End Shadows", () -> FxConfig.endShadows, v -> FxConfig.endShadows = v,
-                "Huge soft violet shadows slide slowly across the End islands, as if something enormous drifts overhead.");
+                "Huge shadows drift over the End.");
         slider("Shadow Amount", (float) FxConfig.endShadowAmount, 0f, 2f, 2, "x",
                 v -> FxConfig.endShadowAmount = v, "How dark the drifting shadows are.");
         toggle("Portal Glow", () -> FxConfig.portalGlow, v -> FxConfig.portalGlow = v,
-                "Light rises from open End portals with fireflies round them, and each eye you place flashes and throws up sparks.");
+                "Glowing End portals and eye sparks.");
         toggle("End Fog", () -> FxConfig.endFog, v -> FxConfig.endFog = v,
-                "A lilac haze thickens with distance in every End biome, so far islands fade into purple. The void below turns deep purple, not black.");
+                "Lilac distance fog in the End.");
         slider("Fog Thickness", (float) FxConfig.endFogDensity, 0.3f, 2f, 2, "x",
                 v -> FxConfig.endFogDensity = v, "Higher pulls the haze in closer.");
         toggle("End Portal Air", () -> FxConfig.endPortalFx, v -> FxConfig.endPortalFx = v,
-                "Soft star motes rise inside a faint teal-violet light column over an open End portal, and a small sparkle goes up when an eye is placed.");
+                "Light column over open End portals.");
     }
 
     private void presetsPage() {
@@ -1879,8 +1899,7 @@ public class AtmosphereScreen extends Screen {
         }, "Writes every setting and every tuned biome into the preset folder.");
 
         toggle("Show Effect Report", () -> FxConfig.debugOverlay, v -> FxConfig.debugOverlay = v,
-                "Lists every visual effect and whether it actually drew this frame, and how much GPU time each pass costs, "
-                        + "so you can see what to turn off for more FPS. Randomize Everything leaves this one alone.");
+                "Shows which effects run and their GPU cost.");
 
         rows.add("Feeling lucky??");
         button(confirmRandom ? "Sure? Your settings will be gone" : "Randomize Everything", () -> {
@@ -1891,8 +1910,7 @@ public class AtmosphereScreen extends Screen {
             }
             confirmRandom = false;
             randomizeEverything();
-        }, "Assigns a random value at every single setting. Whatever you have tuned is overwritten as well, "
-                + "so save a preset first if you want it back.");
+        }, "Randomizes every setting. Save a preset first.");
         rows.add("Save a preset first, this overwrites EVERYTHING.");
 
         rows.add(presets.isEmpty() ? "No presets saved yet" : "Saved presets");
@@ -2236,13 +2254,13 @@ public class AtmosphereScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
-        if (railMaxScroll > 0 && mx >= railX && mx < railX + RAIL_W && my >= railTop && my <= railBottom) {
-            int before = railScroll;
-            railScroll = Mth.clamp(railScroll - (int) Math.signum(delta) * railRowH, 0, railMaxScroll);
-            if (before != railScroll) needsRebuild = true;
+        if (mx >= areaX && mx < contentX - 8) {
+            int before = navScroll;
+            navScroll = Math.max(0, navScroll - (int) Math.signum(delta) * NAV_H * 2);
+            if (before != navScroll) needsRebuild = true;
             return true;
         }
-        if (mx >= contentX - 6 && mx <= panelX + panelW && my >= rowsTop && my <= rowsBottom) {
+        if (mx >= contentX - 8 && mx <= areaRight + 12 && my >= rowsTop && my <= rowsBottom) {
             int before = scroll;
             scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, Math.max(0, rows.size() - rowsVisible));
             if (before != scroll) {
@@ -2257,14 +2275,26 @@ public class AtmosphereScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (button == 1) {
-            for (Map.Entry<AbstractWidget, RowInfo> entry : rowInfo.entrySet()) {
-                AbstractWidget row = entry.getKey();
-                if (!row.visible || !row.isMouseOver(mx, my)) continue;
-                if (resetRow(entry.getValue()) && currentPage == PAGE_CHANGED) needsRebuild = true;
-                return true;
-            }
+            peek.rightDown();
+            return true;
         }
         return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (button == 1) {
+            if (peek.rightUpWasTap()) {
+                for (Map.Entry<AbstractWidget, RowInfo> entry : rowInfo.entrySet()) {
+                    AbstractWidget row = entry.getKey();
+                    if (!row.visible || !row.isMouseOver(mx, my)) continue;
+                    if (resetRow(entry.getValue()) && currentPage == PAGE_CHANGED) needsRebuild = true;
+                    break;
+                }
+            }
+            return true;
+        }
+        return super.mouseReleased(mx, my, button);
     }
 
     @Override
@@ -2284,89 +2314,113 @@ public class AtmosphereScreen extends Screen {
     }
 
     @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (focusedBox() == null && Character.isLetterOrDigit(c)) {
+            setFocused(searchBox);
+            searchBox.setFocused(true);
+            return searchBox.charTyped(c, modifiers);
+        }
+        return super.charTyped(c, modifiers);
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
 
+    private SettingSlider heldSlider() {
+        return getFocused() instanceof SettingSlider slider && slider.dragging() && slider.visible ? slider : null;
+    }
+
     @Override
     public void render(@NonNull GuiGraphics g, int mx, int my, float pt) {
-        AtmosphereUi.surface(g, panelX, panelY, panelW, panelH, AtmosphereUi.PANEL);
-        AtmosphereUi.surface(g, railX, railTop, RAIL_W, railBottom - railTop, AtmosphereUi.RAIL);
-        AtmosphereUi.inset(g, railX, railTop, RAIL_W, railBottom - railTop);
-        AtmosphereUi.surface(g, contentX - 4, rowsTop - 3, contentW + 14, rowsBottom - rowsTop + 5,
-                AtmosphereUi.WELL);
-        AtmosphereUi.inset(g, contentX - 4, rowsTop - 3, contentW + 14, rowsBottom - rowsTop + 5);
-        AtmosphereUi.bevel(g, panelX, panelY, panelW, panelH);
-
-        AtmosphereUi.separator(g, panelX + 1, panelY + 24, panelW - 2);
-        AtmosphereUi.separator(g, panelX + 1, footerTop, panelW - 2);
-
-        g.drawString(font, title, panelX + 10, panelY + 8, AtmosphereUi.TEXT, true);
-        String biome = friendly(biomeId) + (biomeCleared ? "  -  default" : "  -  tuned");
-        String fitted = AtmosphereUi.fit(font, biome, panelW - 24 - font.width(title));
-        g.drawString(font, fitted, panelX + panelW - 10 - font.width(fitted),
-                panelY + 8, biomeCleared ? AtmosphereUi.TEXT_SOFT : AtmosphereUi.ON, true);
-
-        for (int group = 0; group < GROUP_NAMES.length; group++) {
-            int gy = groupY[group];
-            if (gy < railTop || gy + GROUP_H > railBottom) continue;
-            g.drawString(font, GROUP_NAMES[group], railX + 6, gy + 1, AtmosphereUi.GROUP, true);
-            int ruleY = gy + 11;
-            g.fill(railX + 5, ruleY, railX + RAIL_W - 5, ruleY + 1, 0xFF161A21);
-            g.fill(railX + 5, ruleY + 1, railX + RAIL_W - 5, ruleY + 2, 0x66D8C089);
+        SettingSlider held = heldSlider();
+        boolean rightPeek = peek.rightHeld();
+        float fade = peek.step(held != null || rightPeek ? 1F : 0F);
+        float alpha = 1F - fade;
+        boolean layered = peek.begin(g, alpha);
+        if (!layered || alpha > 0.003F) drawPanel(g, layered ? -1 : mx, layered ? -1 : my, pt);
+        peek.end(g, alpha);
+        if (fade <= 0.01F) return;
+        if (held != null) {
+            int x = held.getX(), y = held.getY(), w = held.getWidth(), h = held.getHeight();
+            g.fill(x - 8, y - 2, x + w + 8, y + h + 5, AtmosphereUi.shade(0xB0080A0E, fade));
+            held.render(g, mx, my, pt);
+        } else if (fade > 0.05F) {
+            String hint = "Let go of right-click to bring the menu back.";
+            g.drawString(font, hint, (width - font.width(hint)) / 2, 10, AtmosphereUi.shade(AtmosphereUi.TEXT_DIM, fade), true);
         }
-        if (railMaxScroll > 0) {
-            AtmosphereUi.scrollbar(g, railX + RAIL_W - 7, railTop + 1, railBottom - railTop - 2,
-                    railBottom - railTop + railMaxScroll, railBottom - railTop, railScroll);
-        }
+    }
 
-        if (searching()) {
-            g.drawString(font, "Matches across every page", contentX + 1, panelY + 54,
-                    AtmosphereUi.GROUP, true);
-        } else {
-            String pageName = pageTitle(currentPage) + (currentPage < FIRST_WORLD_PAGE ? " (this biome)" : "");
-            g.drawString(font, pageName, contentX + 1, panelY + 54, AtmosphereUi.GROUP, true);
-            int stateW = 0;
-            if (currentPage < FIRST_TOOL_PAGE) {
-                String state = pageModified[currentPage] ? "changed" : "default";
-                int stateX = contentX + contentW - font.width(state);
-                stateW = font.width(state) + 14;
-                if (pageModified[currentPage]) g.fill(stateX - 6, panelY + 53, stateX - 4, panelY + 62, AtmosphereUi.VALUE);
-                g.drawString(font, state, stateX, panelY + 54,
-                        pageModified[currentPage] ? AtmosphereUi.VALUE : AtmosphereUi.TEXT_SOFT, true);
+    private void drawScrim(GuiGraphics g) {
+        int ramp = 44;
+        int solidFrom = dockRight ? areaX - 10 : 0;
+        int solidTo = dockRight ? width : areaRight + 10;
+        g.fill(solidFrom, 0, solidTo, height, 0xB4080A0E);
+        for (int i = 0; i < ramp; i++) {
+            float t = (i + 1) / (float) (ramp + 1);
+            int alpha = (int) (0xB4 * t * t);
+            int x = dockRight ? solidFrom - ramp + i : solidTo + ramp - 1 - i;
+            g.fill(x, 0, x + 1, height, alpha << 24 | 0x080A0E);
+        }
+    }
+
+    private void drawPanel(GuiGraphics g, int mx, int my, float pt) {
+        drawScrim(g);
+        int right = contentX + contentW;
+        int group = PAGE_GROUP[currentPage];
+
+        g.fill(contentX - 9, 10, contentX - 8, height - 6, 0x22FFFFFF);
+        String name = searching() ? "Search" : pageTitle(currentPage);
+        AtmosphereUi.box(g, contentX, searchY, contentW, 16, searchBox.isMouseOver(mx, my), true, false);
+        if (searchBox.isFocused()) g.renderOutline(contentX, searchY, contentW, 16, 0xFFFFFFFF);
+        g.drawString(font, name, contentX, 29, AtmosphereUi.TEXT, true);
+        String hint;
+        if (searching()) hint = "matches on every page";
+        else if (group == 0) hint = friendly(biomeId) + (biomeCleared ? ", untouched" : ", tuned");
+        else hint = PAGE_HINTS[currentPage];
+        int hintX = contentX + font.width(name) + 8;
+        g.drawString(font, AtmosphereUi.fit(font, hint, right - hintX), hintX, 29, AtmosphereUi.TEXT_SOFT, true);
+        g.fill(contentX, 41, right, 42, 0x26FFFFFF);
+        for (Object row : rows) {
+            if (row instanceof AbstractWidget widget && widget.visible && widget.active && widget.isMouseOver(mx, my)) {
+                g.fill(contentX - 3, widget.getY() - 1, right + 3, widget.getY() + widget.getHeight() + 1, 0x16FFFFFF);
             }
-            int hintX = contentX + font.width(pageName) + 8;
-            g.drawString(font, AtmosphereUi.fit(font, PAGE_HINTS[currentPage], contentX + contentW - stateW - hintX),
-                    hintX, panelY + 54, AtmosphereUi.TEXT_DIM, true);
         }
 
         for (int i = scroll; i < Math.min(rows.size(), scroll + rowsVisible); i++) {
             int rowY = rowsTop + (i - scroll) * ROW_H;
             if (rows.get(i) instanceof Section section) {
-                g.drawString(font, section.text(), contentX + 2, rowY + 9, AtmosphereUi.GROUP, true);
-                g.fill(contentX + 4 + font.width(section.text()), rowY + 13, contentX + contentW, rowY + 14, 0x55D8C089);
-                continue;
+                g.drawString(font, section.text(), contentX, rowY + 8, AtmosphereUi.GROUP, true);
+                g.fill(contentX + 4 + font.width(section.text()), rowY + 12, right, rowY + 13, 0x40D8C089);
+            } else if (rows.get(i) instanceof String header) {
+                g.drawString(font, AtmosphereUi.fit(font, header, contentW), contentX, rowY + 8, AtmosphereUi.TEXT_SOFT, true);
             }
-            if (!(rows.get(i) instanceof String header)) continue;
-            g.drawCenteredString(font, header, contentX + contentW / 2, rowY + 7, AtmosphereUi.TEXT_SOFT);
         }
 
         if (rows.isEmpty()) {
-            g.drawCenteredString(font, searching() ? "Nothing matches that."
+            g.drawString(font, searching() ? "Nothing matches that."
                             : currentPage == PAGE_CHANGED ? "Everything is at default." : "Nothing here.",
-                    contentX + contentW / 2, rowsTop + 8, AtmosphereUi.TEXT_SOFT);
+                    contentX, rowsTop + 5, AtmosphereUi.TEXT_SOFT, true);
         }
 
-        AtmosphereUi.scrollbar(g, panelX + panelW - 12, rowsTop, rowsVisible * ROW_H,
-                rows.size(), rowsVisible, scroll);
+        int total = rows.size();
+        if (total > rowsVisible) {
+            int trackH = rowsVisible * ROW_H;
+            int barH = Math.max(12, trackH * rowsVisible / total);
+            int barY = rowsTop + (trackH - barH) * scroll / Math.max(1, total - rowsVisible);
+            int barX = dockRight ? right + 6 : contentX - 7;
+            g.fill(barX, rowsTop, barX + 1, rowsTop + trackH, 0x30FFFFFF);
+            g.fill(barX, barY, barX + 1, barY + barH, 0xB0FFFFFF);
+        }
 
         String defaultHint = null;
         for (Map.Entry<AbstractWidget, RowInfo> entry : rowInfo.entrySet()) {
             AbstractWidget row = entry.getKey();
             if (!row.visible || !differs(entry.getValue().now().get(), entry.getValue().def())) continue;
-            g.fill(contentX - 3, row.getY() + 2, contentX - 1, row.getY() + row.getHeight() - 2, AtmosphereUi.VALUE);
+            g.fill(contentX - 6, row.getY() + 1, contentX - 4, row.getY() + row.getHeight() - 1, AtmosphereUi.VALUE);
             if (mx >= row.getX() && mx < row.getX() + row.getWidth() && my >= row.getY() && my < row.getY() + row.getHeight()) {
-                defaultHint = "Default is " + entry.getValue().defText() + ". Right-click puts it back.";
+                defaultHint = "Default: " + entry.getValue().defText() + ". Right-click to reset.";
             }
         }
 
@@ -2375,33 +2429,35 @@ public class AtmosphereScreen extends Screen {
         String needsHint = null;
         for (Map.Entry<AbstractWidget, List<String>> entry : needs.entrySet()) {
             AbstractWidget widget = entry.getKey();
-            if (!widget.visible || widget.active) continue;
-            int x0 = widget.getX(), y0 = widget.getY(), x1 = x0 + widget.getWidth(), y1 = y0 + widget.getHeight();
-            g.fill(x0, y0, x1, y1, 0x99343B47);
-            if (mx >= x0 && mx < x1 && my >= y0 && my < y1) {
-                List<String> off = new ArrayList<>();
-                for (String key : entry.getValue()) {
-                    BooleanSupplier on = toggleState.get(key);
-                    if (on != null && !on.getAsBoolean()) off.add(key.startsWith("*") ? key.substring(1) : key.substring(key.indexOf('|') + 1));
-                }
-                needsHint = "Turn on " + String.join(" and ", off) + " to use this.";
+            if (!widget.visible || widget.active || !widget.isMouseOver(mx, my)) continue;
+            List<String> off = new ArrayList<>();
+            for (String key : entry.getValue()) {
+                BooleanSupplier on = toggleState.get(key);
+                if (on != null && !on.getAsBoolean()) off.add(key.startsWith("*") ? key.substring(1) : key.substring(key.indexOf('|') + 1));
             }
+            needsHint = "Needs " + String.join(" and ", off) + " turned on.";
         }
 
-        String line = notice();
-        int color = AtmosphereUi.NOTICE;
-        if (line == null && needsHint == null) needsHint = defaultHint;
-        if (line == null && needsHint != null) {
-            line = needsHint;
-            color = AtmosphereUi.VALUE;
-        } else if (line == null) {
-            line = status;
-            color = AtmosphereUi.TEXT_SOFT;
+        String about = null;
+        for (Map.Entry<AbstractWidget, String> entry : tips.entrySet()) {
+            AbstractWidget widget = entry.getKey();
+            if (widget.visible && widget.isMouseOver(mx, my)) about = entry.getValue();
         }
-        if (!line.isEmpty()) {
-            g.drawString(font, AtmosphereUi.fit(font, line, contentW), contentX + 1,
-                    footerTop - 12, color, true);
+
+        String top = notice();
+        int topColor = AtmosphereUi.NOTICE;
+        if (top == null) {
+            top = about;
+            topColor = AtmosphereUi.TEXT_DIM;
         }
+        String bottom = needsHint != null ? needsHint : defaultHint;
+        int bottomColor = AtmosphereUi.VALUE;
+        if (bottom == null) {
+            bottom = status.isEmpty() ? "Hold right-click to see the game." : status;
+            bottomColor = AtmosphereUi.TEXT_SOFT;
+        }
+        if (top != null) g.drawString(font, AtmosphereUi.fit(font, top, contentW), contentX, statusY + 2, topColor, true);
+        g.drawString(font, AtmosphereUi.fit(font, bottom, contentW), contentX, statusY + 12, bottomColor, true);
     }
 
     private String notice() {
@@ -2465,45 +2521,102 @@ public class AtmosphereScreen extends Screen {
         private final int page;
 
         RailButton(int page, int x, int y) {
-            super(x, y, RAIL_W, railRowH, Component.literal(PAGE_TITLES[page]));
+            super(x, y, NAV_W - 6, NAV_H, Component.literal(PAGE_TITLES[page]));
             this.page = page;
         }
 
         @Override
         public void onPress() {
-            boolean wasSearching = searching();
-            if (page == currentPage && !wasSearching) return;
-            if (wasSearching) searchBox.setValue("");
-            currentPage = page;
-            scroll = 0;
-            status = "";
-            confirmReset = false;
-            confirmRevert = false;
-            remember();
-            ColorPickerScreen.playUi(SoundEvents.NOTE_BLOCK_HAT, 1.4f);
-            needsRebuild = true;
+            openPage(page);
         }
 
         @Override
         protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
-            boolean selected = page == currentPage && !searching();
-            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            if (selected || isHovered) AtmosphereUi.widget(g, x, y, w, h, selected);
-            if (selected) g.fill(x + 1, y + 1, x + 3, y + h - 1, AtmosphereUi.VALUE);
-            if (isFocused()) AtmosphereUi.focusRing(g, x, y, w, h);
-
-            Minecraft mc = Minecraft.getInstance();
-            g.drawString(mc.font, AtmosphereUi.fit(mc.font, pageTitle(page), w - 20), x + 8,
-                    y + (h - 8) / 2, selected ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM, true);
-            if (page < FIRST_TOOL_PAGE && pageModified[page]) {
-                int dotY = y + h / 2 - 2;
-                g.fill(x + w - 10, dotY, x + w - 6, dotY + 4, AtmosphereUi.VALUE);
-            }
+            boolean current = page == currentPage && !searching();
+            int x = getX(), y = getY(), w = getWidth();
+            if (current) g.fill(x - 6, y + 1, x - 4, y + 9, AtmosphereUi.VALUE);
+            int color = current || isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM;
+            g.drawString(font, AtmosphereUi.fit(font, pageTitle(page), w - 8), x, y + 1, color, true);
+            if (page < FIRST_TOOL_PAGE && pageModified[page]) g.fill(x + w - 3, y + 4, x + w, y + 7, AtmosphereUi.VALUE);
         }
 
         @Override
         protected void updateWidgetNarration(@NonNull NarrationElementOutput out) {
             out.add(NarratedElementType.TITLE, Component.literal(PAGE_TITLES[page]));
+        }
+    }
+
+    private void openPage(int page) {
+        boolean wasSearching = searching();
+        if (page == currentPage && !wasSearching) return;
+        if (wasSearching) searchBox.setValue("");
+        if (PAGE_GROUP[page] != PAGE_GROUP[currentPage]) navScroll = 0;
+        currentPage = page;
+        GROUP_LAST[PAGE_GROUP[page]] = page;
+        scroll = 0;
+        status = "";
+        confirmReset = false;
+        confirmRevert = false;
+        remember();
+        ColorPickerScreen.playUi(SoundEvents.NOTE_BLOCK_HAT, 1.4f);
+        needsRebuild = true;
+    }
+
+    private class GroupHeading extends AbstractButton {
+        private final int group;
+
+        GroupHeading(int group, int x, int y) {
+            super(x, y, NAV_W, 11, Component.literal(GROUP_NAMES[group]));
+            this.group = group;
+        }
+
+        @Override
+        public void onPress() {
+            if (group == PAGE_GROUP[currentPage] && !searching()) return;
+            openPage(GROUP_LAST[group]);
+        }
+
+        @Override
+        protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
+            boolean open = group == PAGE_GROUP[currentPage];
+            int x = getX(), y = getY();
+            String text = GROUP_NAMES[group].toUpperCase(Locale.ROOT);
+            int color = open ? AtmosphereUi.GROUP : isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_SOFT;
+            g.drawString(font, text, x, y + 1, color, true);
+            g.fill(x + font.width(text) + 4, y + 5, x + getWidth() - 4, y + 6, open ? 0x40D8C089 : 0x1EFFFFFF);
+        }
+
+        @Override
+        protected void updateWidgetNarration(@NonNull NarrationElementOutput out) {
+            out.add(NarratedElementType.TITLE, Component.literal(GROUP_NAMES[group]));
+        }
+    }
+
+    private class TextLink extends AbstractButton {
+        private final Runnable action;
+        private final boolean strong;
+
+        TextLink(int x, int y, String label, Runnable action, boolean strong) {
+            super(x, y, font.width(label) + 12, 15, Component.literal(label));
+            this.action = action;
+            this.strong = strong;
+        }
+
+        @Override
+        public void onPress() {
+            action.run();
+        }
+
+        @Override
+        protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
+            int color = !active ? AtmosphereUi.MUTED : isHovered || strong ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM;
+            AtmosphereUi.box(g, getX(), getY(), getWidth(), getHeight(), isHovered, active, strong);
+            g.drawString(font, getMessage(), getX() + 6, getY() + 4, color, true);
+        }
+
+        @Override
+        protected void updateWidgetNarration(@NonNull NarrationElementOutput out) {
+            defaultButtonNarrationText(out);
         }
     }
 }

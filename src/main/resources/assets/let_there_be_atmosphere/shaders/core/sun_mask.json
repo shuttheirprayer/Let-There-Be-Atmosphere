@@ -8,7 +8,9 @@
         { "name": "CloudSampler" },
         { "name": "NoiseSampler" },
         { "name": "HeightSampler" },
-        { "name": "CoverSampler" }
+        { "name": "CoverSampler" },
+        { "name": "TerrainSampler" },
+        { "name": "SolidSampler" }
     ],
     "uniforms": [
         { "name": "Cover", "type": "float", "count": 1, "values": [ 0.0 ] },
@@ -27,6 +29,7 @@
         { "name": "Occlusion", "type": "float", "count": 4, "values": [ 0.0, 1.5, 1.0, 0.0 ] },
         { "name": "ViewProjection", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
         { "name": "SunShadow", "type": "float", "count": 4, "values": [ 0.0, 1.0, 0.0, 10.0 ] },
-        { "name": "Style", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
+        { "name": "Style", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+        { "name": "Scale", "type": "float", "count": 1, "values": [ 2.0 ] }
     ]
 }

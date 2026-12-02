@@ -36,14 +36,9 @@ public class ToggleRow extends AbstractButton {
     protected void renderWidget(@NonNull GuiGraphics g, int mx, int my, float pt) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean on = get.getAsBoolean();
-        AtmosphereUi.widget(g, x, y, w, h, isHovered);
-        if (isFocused()) AtmosphereUi.focusRing(g, x, y, w, h);
-
         Minecraft mc = Minecraft.getInstance();
-        AtmosphereUi.pair(g, mc.font, x + w / 2, y + (h - 8) / 2,
-                AtmosphereUi.fit(mc.font, label, w - 50), on ? "On" : "Off",
-                isHovered ? AtmosphereUi.TEXT : AtmosphereUi.TEXT_DIM,
-                on ? AtmosphereUi.ON : AtmosphereUi.OFF);
+        AtmosphereUi.toggle(g, x + w - 18, y + (h - 9) / 2, on, isHovered, active);
+        AtmosphereUi.label(g, mc.font, x, y + (h - 8) / 2, w - 26, label, AtmosphereUi.labelColor(this, isHovered));
     }
 
     @Override

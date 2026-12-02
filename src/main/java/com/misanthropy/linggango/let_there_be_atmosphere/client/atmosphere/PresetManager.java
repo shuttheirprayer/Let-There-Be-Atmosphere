@@ -18,8 +18,8 @@ public final class PresetManager {
 
     private static final String SETTINGS_FILE = "settings.properties";
     private static final String BIOMES_FILE = "biomes.json";
-    private static final String SEEDED = ".built-in-presets-2";
-    private static final String[][] BUILT_IN = {{"vanilla_plus", "Vanilla Plus", "1"}, {"storybook", "Storybook", "1"}, {"comic", "Comic", "2"}, {"stormy", "Stormy", "1"}, {"fast", "Fast", "2"}};
+    private static final String SEEDED = ".built-in-presets-3";
+    private static final String[][] BUILT_IN = {{"vanilla_plus", "Vanilla Plus", "1"}, {"storybook", "Storybook", "1"}, {"comic", "Comic", "2"}, {"stormy", "Stormy", "1"}, {"fast", "Fast", "2"}, {"soft_vanilla", "Soft Vanilla", "3"}};
 
     public static Path folder() {
         return FMLPaths.CONFIGDIR.get().resolve("let_there_be_atmosphere").resolve("presets");
@@ -43,7 +43,7 @@ public final class PresetManager {
         if (Files.exists(dir.resolve(SEEDED))) return;
         try {
             Files.createDirectories(dir);
-            int seeded = Files.exists(dir.resolve(".built-in-presets-1")) ? 1 : 0;
+            int seeded = Files.exists(dir.resolve(".built-in-presets-2")) ? 2 : Files.exists(dir.resolve(".built-in-presets-1")) ? 1 : 0;
             for (String[] preset : BUILT_IN) {
                 Path target = dir.resolve(preset[1]);
                 if (Files.exists(target) || Integer.parseInt(preset[2]) <= seeded) continue;

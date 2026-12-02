@@ -31,7 +31,23 @@ public final class CaptureHook {
     private static int burstIndex;
     private static String burstName;
     private static long ticks;
+    private static float swayAmp;
+    private static float swayHz;
+    private static float swayBase;
+    private static long swayStart;
+    private static long swayEnd;
     private static long seenTicks;
+
+    @SubscribeEvent
+    public static void onCaptureHookSway(TickEvent.RenderTickEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        long now = net.minecraft.Util.getNanos();
+        if (event.phase != TickEvent.Phase.START || mc.player == null || now > swayEnd) return;
+        float t = (now - swayStart) / 1.0E9F;
+        float yaw = swayBase + swayAmp * (float) Math.sin(t * swayHz * Math.PI * 2.0);
+        mc.player.setYRot(yaw);
+        mc.player.yRotO = yaw;
+    }
 
     @SubscribeEvent
     public static void onCaptureHookFrame(TickEvent.RenderTickEvent event) {
@@ -140,6 +156,14 @@ public final class CaptureHook {
                     mc.options.framerateLimit().set(Integer.parseInt(arg));
                 }
                 case "skytex" -> skyTexture = arg.equals("on");
+                case "sway" -> {
+                    String[] parts = arg.split(" ");
+                    swayAmp = Float.parseFloat(parts[0]);
+                    swayHz = Float.parseFloat(parts[1]);
+                    swayBase = mc.player.getYRot();
+                    swayStart = net.minecraft.Util.getNanos();
+                    swayEnd = swayStart + (long) (Float.parseFloat(parts[2]) * 1.0E9F);
+                }
                 case "burst" -> {
                     String[] parts = arg.split(" ");
                     burstName = parts[1];
@@ -170,6 +194,15 @@ public final class CaptureHook {
                     if (mc.screen != null) {
                         mc.screen.mouseClicked(cx, cy, button);
                         mc.screen.mouseReleased(cx, cy, button);
+                    }
+                }
+                case "press", "move", "release" -> {
+                    String[] c = arg.split(" ");
+                    double cx = Double.parseDouble(c[0]), cy = Double.parseDouble(c[1]);
+                    if (mc.screen != null) {
+                        if (op.equals("press")) mc.screen.mouseClicked(cx, cy, 0);
+                        else if (op.equals("move")) mc.screen.mouseDragged(cx, cy, 0, 0, 0);
+                        else mc.screen.mouseReleased(cx, cy, 0);
                     }
                 }
                 case "key" -> {

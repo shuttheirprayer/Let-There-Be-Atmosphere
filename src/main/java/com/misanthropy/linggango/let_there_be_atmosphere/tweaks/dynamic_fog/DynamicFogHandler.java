@@ -4,6 +4,7 @@ import com.misanthropy.linggango.let_there_be_atmosphere.client.Diagnostics;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.Tempo;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.AtmosphereScreen;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.BiomeBlend;
+import com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.ColorPickerScreen;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.atmosphere.BiomeColorModifier;
 import com.misanthropy.linggango.let_there_be_atmosphere.client.fx.*;
 import com.misanthropy.linggango.let_there_be_atmosphere.config.AtmosphereConfigManager;
@@ -197,6 +198,8 @@ public class DynamicFogHandler {
 
     private static float sampledWetFraction  = 0F;
     private static float sampledSnowFraction = 0F;
+    private static float wantSkyOpenness = 1F, wantWetFraction = 0F, wantSnowFraction = 0F;
+    private static final float SURROUNDINGS_EASE = 0.06F;
 
     private static float currentWaterR = -1F, currentWaterG = -1F, currentWaterB = -1F;
 
@@ -681,15 +684,27 @@ public class DynamicFogHandler {
             cwFar  = Mth.lerp(deepHaze, cwFar,  DeepDark.fogFar());
         }
 
-        float clarity = (float) FxConfig.fogClarity * sampledSkyVisibility * (1f - rainLvl);
+        float clarity = (float) FxConfig.fogClarity * sampledSkyVisibility * (1f - rainLvl) * (1f - BiomeBlend.coverage());
         if (clarity > 0f) {
             cwNear = Mth.lerp(clarity, cwNear, renderDist * 0.72f);
             cwFar  = Mth.lerp(clarity, cwFar,  renderDist);
         }
 
-        float limit   = Math.max(32f, renderDist - CHUNK_EDGE_MARGIN);
+        float depth = (float) FxConfig.depthHaze * Mth.clamp(sampledSkyVisibility * 1.5f, 0f, 1f) * (1f - rainLvl);
+        if (depth > 0f) {
+            cwNear = Mth.lerp(depth, cwNear, renderDist * 0.15f);
+            cwFar  = Mth.lerp(depth, cwFar,  renderDist * 1.4f);
+        }
+        float dusk = VividSky.softTwilight() * sampledSkyVisibility * (1f - rainLvl);
+        if (dusk > 0f) {
+            cwNear = Mth.lerp(dusk, cwNear, renderDist * 0.5f);
+            cwFar  = Mth.lerp(dusk, cwFar,  renderDist * 1.6f);
+        }
+        float open    = Math.max(depth, dusk);
+
+        float limit   = Math.max(32f, renderDist * (1f + open * 0.6f) - CHUNK_EDGE_MARGIN * (1f - open));
         float tFar    = Mth.clamp(cwFar, Math.min(limit, Math.max(32f, renderDist * 0.15F)), limit);
-        float edge    = tFar * (float) Mth.clamp(chunkBorderFogSoftness, 0.0, 0.35) * (1f - rainLvl * 0.45F);
+        float edge    = tFar * (float) Mth.clamp(chunkBorderFogSoftness, 0.0, 0.35) * (1f - rainLvl * 0.45F) * (1f - open);
         float tNear   = Mth.clamp(cwNear - edge, 0f, tFar - Math.max(16f, tFar * 0.35F));
 
         float lerp = AtmosphereScreen.isLiveEdit(mc.screen) ? 1f : (float) distanceTransitionSpeed;
@@ -741,6 +756,15 @@ public class DynamicFogHandler {
 
         float tBR = Math.min(1f, sampledBiomeR * bR), tBG = Math.min(1f, sampledBiomeG * bR), tBB = Math.min(1f, sampledBiomeB * bR);
         float tSR = Math.min(1f, sampledSkyR   * sR), tSG = Math.min(1f, sampledSkyG   * sR), tSB = Math.min(1f, sampledSkyB   * sR);
+        if (FxConfig.vividSkySoft) {
+            float top = Math.max(sampledSkyR, Math.max(sampledSkyG, sampledSkyB)) * sR;
+            if (top > 1f) {
+                float k = sR / top;
+                float cR = sampledSkyR * k, cG = sampledSkyG * k, cB = sampledSkyB * k;
+                float lift = Mth.clamp((vL - luma(cR, cG, cB)) / Math.max(0.05f, 1f - luma(cR, cG, cB)), 0f, 1f) * 0.4f;
+                tSR = Mth.lerp(lift, cR, 1f); tSG = Mth.lerp(lift, cG, 1f); tSB = Mth.lerp(lift, cB, 1f);
+            }
+        }
 
         float rain = level.getRainLevel(pt), thunder = level.getThunderLevel(pt);
         float sun  = Mth.cos(level.getTimeOfDay(pt) * ((float) Math.PI * 2f));
@@ -1005,18 +1029,30 @@ public class DynamicFogHandler {
         long t = mc.player.tickCount;
 
         if (t == lastColorComputeTick) return;
+        lastColorComputeTick = t;
 
         int sx = Mth.floor(pos.x), sy = Mth.floor(pos.y), sz = Mth.floor(pos.z);
         int dx = sx - lastSampleX, dy = sy - lastSampleY, dz = sz - lastSampleZ;
-        if (Math.abs(t - lastSampleTick) < COLOR_SAMPLE_INTERVAL_TICKS && dx*dx+dy*dy+dz*dz <= COLOR_SAMPLE_REUSE_DISTANCE_SQR) {
-            lastColorComputeTick = t;
-            return;
+        boolean fresh = lastSampleTick == Long.MIN_VALUE;
+        if (fresh || Math.abs(t - lastSampleTick) >= COLOR_SAMPLE_INTERVAL_TICKS || dx*dx+dy*dy+dz*dz > COLOR_SAMPLE_REUSE_DISTANCE_SQR) {
+            sampleSurroundings(level, pos, pt, sx, sy, sz);
+            lastSampleTick = t; lastSampleX = sx; lastSampleY = sy; lastSampleZ = sz;
         }
 
-        BiomeBlend.update(level, pos);
+        BiomeBlend.ease(fresh || mc.screen instanceof AtmosphereScreen || mc.screen instanceof ColorPickerScreen);
         sampledBiomeR = BiomeBlend.fogR();
         sampledBiomeG = BiomeBlend.fogG();
         sampledBiomeB = BiomeBlend.fogB();
+        float k = fresh ? 1f : SURROUNDINGS_EASE;
+        sampledSkyOpenness  = Mth.lerp(k, sampledSkyOpenness,  wantSkyOpenness);
+        sampledWetFraction  = Mth.lerp(k, sampledWetFraction,  wantWetFraction);
+        sampledSnowFraction = Mth.lerp(k, sampledSnowFraction, wantSnowFraction);
+        float seaClr = ss(Mth.clamp(((float) pos.y - level.getSeaLevel() + 12f) / 96f, 0f, 1f));
+        sampledSkyVisibility = Mth.clamp(sampledSkyOpenness * sampledSkyOpenness * (0.88f + seaClr * 0.12f), 0f, 1f);
+    }
+
+    private static void sampleSurroundings(net.minecraft.client.multiplayer.ClientLevel level, Vec3 pos, float pt, int sx, int sy, int sz) {
+        BiomeBlend.update(level, pos);
 
         BlockPos.MutableBlockPos cur = SAMPLE_CURSOR;
         float tw = 0, sky = 0, wet = 0, snow = 0;
@@ -1035,16 +1071,12 @@ public class DynamicFogHandler {
             cur.set(ox, skySY, oz); sky += (level.canSeeSky(cur) ? 1f : 0f) * w; tw += w;
         }
         if (tw > 0) {
-            sampledSkyOpenness  = sky / tw;
-            sampledWetFraction  = wet / tw;
-            sampledSnowFraction = wet > 0 ? snow / wet : 0f;
+            wantSkyOpenness  = sky / tw;
+            wantWetFraction  = wet / tw;
+            wantSnowFraction = wet > 0 ? snow / wet : 0f;
         }
         Vec3 sk = level.getSkyColor(pos, pt);
         sampledSkyR = (float) sk.x; sampledSkyG = (float) sk.y; sampledSkyB = (float) sk.z;
-        float seaClr = ss(Mth.clamp(((float) pos.y - level.getSeaLevel() + 12f) / 96f, 0f, 1f));
-        sampledSkyVisibility = Mth.clamp(sampledSkyOpenness * sampledSkyOpenness * (0.88f + seaClr * 0.12f), 0f, 1f);
-        lastSampleTick = t; lastSampleX = sx; lastSampleY = sy; lastSampleZ = sz;
-        lastColorComputeTick = t;
     }
 
     private static double prop(Properties p, String k, double def, double mn, double mx) {

@@ -57,8 +57,6 @@ public final class StageDispatch {
             NetherAir.onRenderLavaSurfaceStage(event);
             Litter.onRenderLitterStage(event);
             GrassBlades.onRenderGrassBladeStage(event);
-        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            WaterReflections.onRenderReflectionSolidStage(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             WaveSplash.onRenderSplashStage(event);
             WaterfallFoam.onRenderWaterfallFoamStage(event);
@@ -102,12 +100,13 @@ public final class StageDispatch {
         if (stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_MIPPED_BLOCKS_BLOCKS) {
             ToonOutlines.onTerrainDone(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            ToonOutlines.onEntitiesDone(event);
+            SceneDepth.onEntitiesDoneStage(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
             Rainbow.onRenderRainbowStage(event);
-            ToonOutlines.onPlantsDone(event);
+            SceneDepth.onTerrainDoneStage(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             ViewCapture.onRenderViewReleaseStage(event);
+            SceneDepth.onFrameDoneStage(event);
         }
     }
 

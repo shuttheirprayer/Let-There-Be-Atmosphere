@@ -181,6 +181,7 @@ public final class GlowTag {
                 if (fits(bright, total)) return ORE;
                 if (fits(pale, total) && hostHi < 0.6F) return PALE;
                 if (fits(dim, total) && hostSat < 0.05F) return DIM;
+                if (bright > total * 0.45F) return 0;
                 return ORE;
             }
         } catch (Exception e) {
